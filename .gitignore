@@ -7,3 +7,6 @@ generated/prisma
 !.env.example
 *.log
 .DS_Store
+
+# Generado por pnpm openapi:export (el frontend lo lee para sus tipos)
+openapi.json
