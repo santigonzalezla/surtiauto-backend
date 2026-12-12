@@ -15,6 +15,8 @@ const CATEGORIES = [
     {slug: 'frenos',              name: 'Frenos',                sortOrder: 2},
     {slug: 'llantas',             name: 'Llantas',               sortOrder: 3},
     {slug: 'aseo-automotriz',     name: 'Aseo automotriz',       sortOrder: 4},
+    {slug: 'baterias',            name: 'Baterías',              sortOrder: 5},
+    {slug: 'rines',               name: 'Rines',                 sortOrder: 6},
 ];
 
 // Atributos propios por categoría: los heredan todos sus productos
@@ -73,6 +75,19 @@ const PRODUCTS: SeedProduct[] = [
         shortDescription: 'Limpia y deja una capa de brillo protector en una sola pasada.',
         basePrice: 22_000, stock: 0,
         priceTiers: [{minQuantity: 6, unitPrice: 19_500}, {minQuantity: 24, unitPrice: 17_000}],
+    },
+    {
+        sku: 'BAT-MAC-1260', slug: 'bateria-mac-12v-60ah', name: 'Batería MAC 12V 60Ah', brand: 'MAC', category: 'baterias',
+        shortDescription: 'Batería libre de mantenimiento para automóviles y camionetas pequeñas, 18 meses de garantía.',
+        basePrice: 379_000, stock: 12, isFeatured: true,
+        priceTiers: [{minQuantity: 3, unitPrice: 359_000}, {minQuantity: 6, unitPrice: 339_000}],
+        fitments:   [{make: 'Chevrolet', model: 'Sail', yearFrom: 2012, yearTo: 2020}, {make: 'Renault', model: 'Logan', yearFrom: 2010, yearTo: 2022}],
+    },
+    {
+        sku: 'RIN-OZR-1605', slug: 'rin-oz-racing-16-5x114', name: 'Rin OZ Racing 16" 5x114 ET40', brand: 'OZ Racing', category: 'rines',
+        shortDescription: 'Rin de aleación de 16 pulgadas, patrón 5x114,3 y offset 40, acabado gris diamantado.',
+        basePrice: 459_000, stock: 8,
+        priceTiers: [{minQuantity: 4, unitPrice: 425_000}, {minQuantity: 8, unitPrice: 409_000}],
     },
 ];
 
