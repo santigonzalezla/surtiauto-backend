@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4          # versión tomada de packageManager en package.json
       - uses: actions/setup-node@v4
         with:
@@ -57,7 +57,7 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql://surtiauto:surtiauto@localhost:5432/surtiauto_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -72,7 +72,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
       # Sin cache: audit solo lee el lockfile y no instala nada (guardar una caché inexistente falla)
       - uses: actions/setup-node@v4
