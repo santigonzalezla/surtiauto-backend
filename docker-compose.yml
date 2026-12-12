@@ -1,0 +1,15 @@
+# Postgres local para desarrollo (mismo major que Railway). Uso: docker compose up -d
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: surtiauto
+      POSTGRES_PASSWORD: surtiauto
+      POSTGRES_DB: surtiauto
+    ports:
+      - "5433:5432"
+    volumes:
+      - surtiauto-postgres:/var/lib/postgresql/data
+
+volumes:
+  surtiauto-postgres:

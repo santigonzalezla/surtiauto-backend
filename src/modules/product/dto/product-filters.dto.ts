@@ -1,0 +1,105 @@
+import {ApiProperty} from '@nestjs/swagger';
+import {Transform, Type} from 'class-transformer';
+import {IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min} from 'class-validator';
+import {ProductStatus} from '../../../../generated/prisma/client.js';
+import {PlainText} from '../../../common/security/sanitize.util.js';
+
+export const PRODUCT_SORTS = ['recommended', 'price-asc', 'price-desc', 'newest', 'name'] as const;
+export type ProductSort = (typeof PRODUCT_SORTS)[number];
+
+const toBoolean = ({value}: {value: unknown}) => value === 'true' || value === true;
+
+export class ProductFiltersDto
+{
+    @PlainText()
+    @IsString()
+    @MaxLength(100)
+    @IsOptional()
+    @ApiProperty({description: 'Slug de la categoría', required: false, example: 'filtros-de-aceite'})
+    category?: string;
+
+    @PlainText()
+    @IsString()
+    @MaxLength(60)
+    @IsOptional()
+    @ApiProperty({description: 'Marca del repuesto', required: false})
+    brand?: string;
+
+    // Filtro por vehículo: "¿le sirve a mi carro?"
+    @PlainText()
+    @IsString()
+    @MaxLength(40)
+    @IsOptional()
+    @ApiProperty({description: 'Marca del vehículo', required: false, example: 'Chevrolet'})
+    make?: string;
+
+    @PlainText()
+    @IsString()
+    @MaxLength(60)
+    @IsOptional()
+    @ApiProperty({description: 'Modelo del vehículo', required: false, example: 'Spark GT'})
+    model?: string;
+
+    @Type(() => Number)
+    @IsInt()
+    @Min(1950)
+    @Max(2100)
+    @IsOptional()
+    @ApiProperty({description: 'Año del vehículo', required: false})
+    year?: number;
+
+    // Atributos de la categoría: "ancho:185,rin:15" (keys de GET category/:slug/filters)
+    @IsString()
+    @MaxLength(300)
+    @IsOptional()
+    @ApiProperty({description: 'Filtros por atributos de la categoría', required: false, example: 'ancho:185,rin:15'})
+    attributes?: string;
+
+    @Transform(toBoolean)
+    @IsBoolean()
+    @IsOptional()
+    @ApiProperty({description: 'Solo productos con unidades disponibles', required: false})
+    inStock?: boolean;
+
+    @IsIn(PRODUCT_SORTS)
+    @IsOptional()
+    @ApiProperty({description: 'Orden de los resultados', enum: PRODUCT_SORTS, required: false})
+    sort?: ProductSort;
+
+    @Type(() => Number)
+    @IsInt()
+    @Min(1)
+    @Max(500)
+    @IsOptional()
+    @ApiProperty({description: 'Número de página', required: false, minimum: 1})
+    page?: number;
+
+    @Type(() => Number)
+    @IsInt()
+    @Min(1)
+    @Max(100)
+    @IsOptional()
+    @ApiProperty({description: 'Resultados por página', required: false, minimum: 1, maximum: 100})
+    limit?: number;
+}
+
+export class AdminProductFiltersDto extends ProductFiltersDto
+{
+    @PlainText()
+    @IsString()
+    @MaxLength(80)
+    @IsOptional()
+    @ApiProperty({description: 'Texto en nombre, SKU o referencia', required: false})
+    search?: string;
+
+    @IsEnum(ProductStatus)
+    @IsOptional()
+    @ApiProperty({description: 'Estado', enum: ProductStatus, required: false})
+    status?: ProductStatus;
+
+    @Transform(toBoolean)
+    @IsBoolean()
+    @IsOptional()
+    @ApiProperty({description: 'Ver la papelera', required: false})
+    inTrash?: boolean;
+}

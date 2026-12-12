@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "rules": {
+    "typescript/no-explicit-any": "off",
+    "typescript/no-floating-promises": "error",
+    "eslint/id-length": ["error", {"min": 3, "properties": "never", "exceptions": ["id", "ip", "req", "res", "x", "y", "_"]}],
+    "eslint/id-denylist": ["error", "data2", "temp", "tmp", "obj", "val", "arr", "str", "num", "ctx", "cb"]
+  },
+  "env": {
+    "node": true
+  }
+}

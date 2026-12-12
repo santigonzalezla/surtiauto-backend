@@ -1,0 +1,421 @@
+// Surtiauto by Palermo · esquema de datos
+// Convención (LegalDocs): modelos en PascalCase, campos en camelCase, tablas en UPPER_SNAKE
+// y columnas con prefijo de tipo + campo + tabla.
+// Prefijos: UID_ (ids y FKs), STR_, NUM_ (enteros), DEC_ (dinero), BOOL_, DTM_, JSON_, ARR_.
+// El dinero va en pesos colombianos sin decimales: Decimal(12, 0).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── ENUMS ─────────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  ADMIN // todo el panel
+  EDITOR // catálogo y secciones; no ve configuración ni usuarios
+}
+
+enum AttributeType {
+  TEXT
+  NUMBER
+  SELECT
+  BOOLEAN
+}
+
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum WhatsAppOrderStatus {
+  SENT // el cliente abrió WhatsApp con el pedido
+  CONFIRMED // el admin confirmó la venta (dispara purchase en GA4)
+  CANCELLED
+}
+
+enum SectionType {
+  PRODUCT_RAIL // riel de productos elegidos a mano
+  FLASH_SALE // oferta relámpago con fecha de fin real
+  VOLUME_DEAL // compra por volumen
+  KIT // kits armados
+  LAST_UNITS // últimas unidades (solo con stock real)
+  SHOP_BY_SIZE // compra por medida
+  BANNER
+}
+
+// ─── USUARIOS Y SESIÓN ─────────────────────────────────────────────────────────
+
+model User {
+  id               String    @id @default(uuid()) @map("UID_USER")
+  numId            Int       @unique @default(autoincrement()) @map("NUM_ID_USER")
+  email            String    @unique @map("STR_EMAIL_USER")
+  passwordHash     String    @map("STR_PASSWORD_HASH_USER")
+  firstName        String    @map("STR_FIRST_NAME_USER")
+  lastName         String    @map("STR_LAST_NAME_USER")
+  role             UserRole  @default(EDITOR) @map("STR_ROLE_USER")
+  isActive         Boolean   @default(true) @map("BOOL_IS_ACTIVE_USER")
+  failedLoginCount Int       @default(0) @map("NUM_FAILED_LOGIN_COUNT_USER")
+  lockedUntil      DateTime? @map("DTM_LOCKED_UNTIL_USER")
+  lastLoginAt      DateTime? @map("DTM_LAST_LOGIN_AT_USER")
+  deletedAt        DateTime? @map("DTM_DELETED_AT_USER")
+  createdAt        DateTime  @default(now()) @map("DTM_CREATED_AT")
+  updatedAt        DateTime  @updatedAt @map("DTM_UPDATED_AT")
+
+  refreshTokens RefreshToken[]
+  auditLogs     AuditLog[]
+
+  @@index([role])
+  @@index([deletedAt])
+  @@map("USER")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @map("UID_REFRESH_TOKEN")
+  userId    String    @map("UID_USER")
+  tokenHash String    @map("STR_TOKEN_HASH_REFRESH_TOKEN")
+  expiresAt DateTime  @map("DTM_EXPIRES_AT_REFRESH_TOKEN")
+  revokedAt DateTime? @map("DTM_REVOKED_AT_REFRESH_TOKEN")
+  userAgent String?   @map("STR_USER_AGENT_REFRESH_TOKEN")
+  ipAddress String?   @map("STR_IP_ADDRESS_REFRESH_TOKEN")
+  createdAt DateTime  @default(now()) @map("DTM_CREATED_AT")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("REFRESH_TOKEN")
+}
+
+// ─── CATÁLOGO ──────────────────────────────────────────────────────────────────
+
+model Category {
+  id          String    @id @default(uuid()) @map("UID_CATEGORY")
+  numId       Int       @unique @default(autoincrement()) @map("NUM_ID_CATEGORY")
+  name        String    @map("STR_NAME_CATEGORY")
+  slug        String    @unique @map("STR_SLUG_CATEGORY")
+  description String?   @map("STR_DESCRIPTION_CATEGORY")
+  // Intro de 80–150 palabras arriba de la grilla: texto propio para SEO
+  introText   String?   @map("STR_INTRO_TEXT_CATEGORY")
+  imageUrl    String?   @map("STR_IMAGE_URL_CATEGORY")
+  sortOrder   Int       @default(0) @map("NUM_SORT_ORDER_CATEGORY")
+  isActive    Boolean   @default(true) @map("BOOL_IS_ACTIVE_CATEGORY")
+  deletedAt   DateTime? @map("DTM_DELETED_AT_CATEGORY")
+  createdAt   DateTime  @default(now()) @map("DTM_CREATED_AT")
+  updatedAt   DateTime  @updatedAt @map("DTM_UPDATED_AT")
+
+  products   Product[]
+  attributes CategoryAttribute[]
+
+  @@index([deletedAt])
+  @@map("CATEGORY")
+}
+
+model Product {
+  id               String        @id @default(uuid()) @map("UID_PRODUCT")
+  numId            Int           @unique @default(autoincrement()) @map("NUM_ID_PRODUCT")
+  categoryId       String        @map("UID_CATEGORY")
+  name             String        @map("STR_NAME_PRODUCT")
+  slug             String        @unique @map("STR_SLUG_PRODUCT")
+  sku              String        @unique @map("STR_SKU_PRODUCT")
+  // Referencia del fabricante (mpn en JSON-LD y en los feeds)
+  reference        String?       @map("STR_REFERENCE_PRODUCT")
+  gtin             String?       @map("STR_GTIN_PRODUCT")
+  brand            String        @map("STR_BRAND_PRODUCT")
+  shortDescription String        @map("STR_SHORT_DESCRIPTION_PRODUCT")
+  // HTML enriquecido ya sanitizado al guardar (@RichText)
+  description      String?       @map("STR_DESCRIPTION_PRODUCT")
+  status           ProductStatus @default(DRAFT) @map("STR_STATUS_PRODUCT")
+  // Precio por 1 unidad (al detal): es el Offer.price del JSON-LD y el de Merchant Center
+  basePrice        Decimal       @map("DEC_BASE_PRICE_PRODUCT") @db.Decimal(12, 0)
+  compareAtPrice   Decimal?      @map("DEC_COMPARE_AT_PRICE_PRODUCT") @db.Decimal(12, 0)
+  stock            Int           @default(0) @map("NUM_STOCK_PRODUCT")
+  isFeatured       Boolean       @default(false) @map("BOOL_IS_FEATURED_PRODUCT")
+  sortOrder        Int           @default(0) @map("NUM_SORT_ORDER_PRODUCT")
+  // Preguntas frecuentes visibles en la ficha: [{question, answer}]
+  faqs             Json?         @map("JSON_FAQS_PRODUCT")
+  deletedAt        DateTime?     @map("DTM_DELETED_AT_PRODUCT")
+  createdAt        DateTime      @default(now()) @map("DTM_CREATED_AT")
+  updatedAt        DateTime      @updatedAt @map("DTM_UPDATED_AT")
+
+  category        Category                @relation(fields: [categoryId], references: [id])
+  priceTiers      PriceTier[]
+  images          ProductImage[]
+  attributeValues ProductAttributeValue[]
+  fitments        Fitment[]
+  slugHistory     SlugHistory[]
+  sectionEntries  SectionProduct[]
+  orderItems      WhatsAppOrderItem[]
+
+  @@index([categoryId])
+  @@index([status, deletedAt])
+  @@index([isFeatured])
+  @@index([brand])
+  @@map("PRODUCT")
+}
+
+// Escala de precio: desde minQuantity unidades, cada una cuesta unitPrice
+model PriceTier {
+  id          String   @id @default(uuid()) @map("UID_PRICE_TIER")
+  productId   String   @map("UID_PRODUCT")
+  minQuantity Int      @map("NUM_MIN_QUANTITY_PRICE_TIER")
+  unitPrice   Decimal  @map("DEC_UNIT_PRICE_PRICE_TIER") @db.Decimal(12, 0)
+  createdAt   DateTime @default(now()) @map("DTM_CREATED_AT")
+  updatedAt   DateTime @updatedAt @map("DTM_UPDATED_AT")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, minQuantity])
+  @@index([productId])
+  @@map("PRICE_TIER")
+}
+
+model ProductImage {
+  id         String   @id @default(uuid()) @map("UID_PRODUCT_IMAGE")
+  productId  String   @map("UID_PRODUCT")
+  url        String   @map("STR_URL_PRODUCT_IMAGE")
+  storageKey String?  @map("STR_STORAGE_KEY_PRODUCT_IMAGE") // nulo si la imagen no vive en R2 (seed)
+  alt        String   @map("STR_ALT_PRODUCT_IMAGE")
+  width      Int      @map("NUM_WIDTH_PRODUCT_IMAGE")
+  height     Int      @map("NUM_HEIGHT_PRODUCT_IMAGE")
+  sortOrder  Int      @default(0) @map("NUM_SORT_ORDER_PRODUCT_IMAGE")
+  createdAt  DateTime @default(now()) @map("DTM_CREATED_AT")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("PRODUCT_IMAGE")
+}
+
+// Especificaciones (medida, material, presentación...). Las filtrables alimentan los filtros.
+// Atributo que el cliente define para una categoría (ej. Llantas → ancho, perfil, rin).
+// Todos los productos de la categoría lo heredan y cada uno guarda su propio valor.
+model CategoryAttribute {
+  id           String        @id @default(uuid()) @map("UID_CATEGORY_ATTRIBUTE")
+  categoryId   String        @map("UID_CATEGORY")
+  name         String        @map("STR_NAME_CATEGORY_ATTRIBUTE") // Ancho
+  key          String        @map("STR_KEY_CATEGORY_ATTRIBUTE") // ancho (para filtros en la URL)
+  type         AttributeType @map("STR_TYPE_CATEGORY_ATTRIBUTE")
+  unit         String?       @map("STR_UNIT_CATEGORY_ATTRIBUTE") // mm, pulgadas, kg
+  // Opciones permitidas cuando type = SELECT
+  options      String[]      @default([]) @map("ARR_OPTIONS_CATEGORY_ATTRIBUTE")
+  isRequired   Boolean       @default(false) @map("BOOL_IS_REQUIRED_CATEGORY_ATTRIBUTE") // obligatorio para publicar
+  isFilterable Boolean       @default(false) @map("BOOL_IS_FILTERABLE_CATEGORY_ATTRIBUTE")
+  sortOrder    Int           @default(0) @map("NUM_SORT_ORDER_CATEGORY_ATTRIBUTE")
+  createdAt    DateTime      @default(now()) @map("DTM_CREATED_AT")
+  updatedAt    DateTime      @updatedAt @map("DTM_UPDATED_AT")
+
+  category Category                @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  values   ProductAttributeValue[]
+
+  @@unique([categoryId, key])
+  @@index([categoryId])
+  @@map("CATEGORY_ATTRIBUTE")
+}
+
+// Valor de un atributo de categoría para un producto. Se guarda como texto normalizado;
+// los NUMBER también en numberValue para ordenar o filtrar por rango.
+model ProductAttributeValue {
+  id                  String   @id @default(uuid()) @map("UID_PRODUCT_ATTRIBUTE_VALUE")
+  productId           String   @map("UID_PRODUCT")
+  categoryAttributeId String   @map("UID_CATEGORY_ATTRIBUTE")
+  value               String   @map("STR_VALUE_PRODUCT_ATTRIBUTE_VALUE")
+  numberValue         Decimal? @map("DEC_NUMBER_VALUE_PRODUCT_ATTRIBUTE_VALUE") @db.Decimal(12, 2)
+
+  product           Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  categoryAttribute CategoryAttribute @relation(fields: [categoryAttributeId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, categoryAttributeId])
+  @@index([categoryAttributeId, value])
+  @@map("PRODUCT_ATTRIBUTE_VALUE")
+}
+
+// Compatibilidad: "¿para qué carro sirve?". Clave para el SEO y lo que más citan los LLM.
+model Fitment {
+  id        String  @id @default(uuid()) @map("UID_FITMENT")
+  productId String  @map("UID_PRODUCT")
+  make      String  @map("STR_MAKE_FITMENT") // Chevrolet
+  model     String  @map("STR_MODEL_FITMENT") // Spark GT
+  yearFrom  Int     @map("NUM_YEAR_FROM_FITMENT")
+  yearTo    Int     @map("NUM_YEAR_TO_FITMENT")
+  engine    String? @map("STR_ENGINE_FITMENT") // 1.2L
+  position  String? @map("STR_POSITION_FITMENT") // Delantera, trasera...
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([make, model])
+  @@map("FITMENT")
+}
+
+// Slugs anteriores de un producto: la tienda responde 301 hacia el actual
+model SlugHistory {
+  id        String   @id @default(uuid()) @map("UID_SLUG_HISTORY")
+  productId String   @map("UID_PRODUCT")
+  oldSlug   String   @unique @map("STR_OLD_SLUG_SLUG_HISTORY")
+  createdAt DateTime @default(now()) @map("DTM_CREATED_AT")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("SLUG_HISTORY")
+}
+
+// ─── SECCIONES DEL HOME (se gestionan desde el admin) ──────────────────────────
+
+model Section {
+  id        String      @id @default(uuid()) @map("UID_SECTION")
+  numId     Int         @unique @default(autoincrement()) @map("NUM_ID_SECTION")
+  type      SectionType @map("STR_TYPE_SECTION")
+  title     String      @map("STR_TITLE_SECTION")
+  subtitle  String?     @map("STR_SUBTITLE_SECTION")
+  // Opciones propias del tipo (imagen del banner, medidas, descuento del kit...)
+  settings  Json?       @map("JSON_SETTINGS_SECTION")
+  startsAt  DateTime?   @map("DTM_STARTS_AT_SECTION")
+  endsAt    DateTime?   @map("DTM_ENDS_AT_SECTION") // la cuenta regresiva solo existe con fecha real
+  sortOrder Int         @default(0) @map("NUM_SORT_ORDER_SECTION")
+  isActive  Boolean     @default(true) @map("BOOL_IS_ACTIVE_SECTION")
+  deletedAt DateTime?   @map("DTM_DELETED_AT_SECTION")
+  createdAt DateTime    @default(now()) @map("DTM_CREATED_AT")
+  updatedAt DateTime    @updatedAt @map("DTM_UPDATED_AT")
+
+  products SectionProduct[]
+
+  @@index([isActive, deletedAt])
+  @@map("SECTION")
+}
+
+model SectionProduct {
+  sectionId String @map("UID_SECTION")
+  productId String @map("UID_PRODUCT")
+  sortOrder Int    @default(0) @map("NUM_SORT_ORDER_SECTION_PRODUCT")
+
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([sectionId, productId])
+  @@index([productId])
+  @@map("SECTION_PRODUCT")
+}
+
+// ─── PEDIDOS POR WHATSAPP ──────────────────────────────────────────────────────
+
+model WhatsAppOrder {
+  id           String              @id @default(uuid()) @map("UID_WHATSAPP_ORDER")
+  numId        Int                 @unique @default(autoincrement()) @map("NUM_ID_WHATSAPP_ORDER")
+  status       WhatsAppOrderStatus @default(SENT) @map("STR_STATUS_WHATSAPP_ORDER")
+  customerName String?             @map("STR_CUSTOMER_NAME_WHATSAPP_ORDER")
+  customerNote String?             @map("STR_CUSTOMER_NOTE_WHATSAPP_ORDER")
+  // Total calculado por el backend con las escalas vigentes (nunca el del cliente)
+  total        Decimal             @map("DEC_TOTAL_WHATSAPP_ORDER") @db.Decimal(12, 0)
+  itemCount    Int                 @map("NUM_ITEM_COUNT_WHATSAPP_ORDER")
+  // client_id de la cookie _ga (solo con consentimiento): para enviar purchase a GA4
+  gaClientId   String?             @map("STR_GA_CLIENT_ID_WHATSAPP_ORDER")
+  confirmedAt  DateTime?           @map("DTM_CONFIRMED_AT_WHATSAPP_ORDER")
+  createdAt    DateTime            @default(now()) @map("DTM_CREATED_AT")
+  updatedAt    DateTime            @updatedAt @map("DTM_UPDATED_AT")
+
+  items WhatsAppOrderItem[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("WHATSAPP_ORDER")
+}
+
+// Copia de cada línea al momento del pedido: el dashboard agrega por producto
+model WhatsAppOrderItem {
+  id          String  @id @default(uuid()) @map("UID_WHATSAPP_ORDER_ITEM")
+  orderId     String  @map("UID_WHATSAPP_ORDER")
+  productId   String  @map("UID_PRODUCT")
+  productName String  @map("STR_PRODUCT_NAME_WHATSAPP_ORDER_ITEM")
+  sku         String  @map("STR_SKU_WHATSAPP_ORDER_ITEM")
+  quantity    Int     @map("NUM_QUANTITY_WHATSAPP_ORDER_ITEM")
+  unitPrice   Decimal @map("DEC_UNIT_PRICE_WHATSAPP_ORDER_ITEM") @db.Decimal(12, 0)
+  lineTotal   Decimal @map("DEC_LINE_TOTAL_WHATSAPP_ORDER_ITEM") @db.Decimal(12, 0)
+
+  order   WhatsAppOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product       @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("WHATSAPP_ORDER_ITEM")
+}
+
+// ─── AJUSTES (clave → JSON) ────────────────────────────────────────────────────
+// Ej.: "store.contact" guarda WhatsApp, horario, dirección y redes
+
+model Setting {
+  key       String   @id @map("STR_KEY_SETTING")
+  value     Json     @map("JSON_VALUE_SETTING")
+  updatedAt DateTime @updatedAt @map("DTM_UPDATED_AT")
+
+  @@map("SETTING")
+}
+
+// ─── REGISTROS (se archivan en R2 a los 14 días: LogArchiveService) ────────────
+
+// Prueba del consentimiento de cookies (art. 17, Ley 1581). En R2 se guarda 5 años.
+model ConsentRecord {
+  id          String   @id @default(uuid()) @map("UID_CONSENT_RECORD")
+  anonymousId String   @map("STR_ANONYMOUS_ID_CONSENT_RECORD")
+  categories  String[] @map("ARR_CATEGORIES_CONSENT_RECORD")
+  revision    Int      @map("NUM_REVISION_CONSENT_RECORD")
+  ipPrefix    String?  @map("STR_IP_PREFIX_CONSENT_RECORD") // IP truncada (/24), no la completa
+  userAgent   String?  @map("STR_USER_AGENT_CONSENT_RECORD")
+  createdAt   DateTime @default(now()) @map("DTM_CREATED_AT")
+
+  @@index([anonymousId])
+  @@index([createdAt])
+  @@map("CONSENT_RECORD")
+}
+
+// Acciones del admin (crear, editar, borrar, confirmar pedido...)
+model AuditLog {
+  id         String   @id @default(uuid()) @map("UID_AUDIT_LOG")
+  userId     String?  @map("UID_USER")
+  action     String   @map("STR_ACTION_AUDIT_LOG") // product.update
+  entityName String   @map("STR_ENTITY_NAME_AUDIT_LOG") // Product
+  entityId   String?  @map("STR_ENTITY_ID_AUDIT_LOG")
+  metadata   Json?    @map("JSON_METADATA_AUDIT_LOG")
+  createdAt  DateTime @default(now()) @map("DTM_CREATED_AT")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("AUDIT_LOG")
+}
+
+// Búsquedas de la tienda: las de 0 resultados dicen qué productos faltan
+model SearchLog {
+  id             String   @id @default(uuid()) @map("UID_SEARCH_LOG")
+  searchTerm     String   @map("STR_SEARCH_TERM_SEARCH_LOG")
+  normalizedTerm String   @map("STR_NORMALIZED_TERM_SEARCH_LOG")
+  resultCount    Int      @map("NUM_RESULT_COUNT_SEARCH_LOG")
+  createdAt      DateTime @default(now()) @map("DTM_CREATED_AT")
+
+  @@index([normalizedTerm])
+  @@index([createdAt])
+  @@map("SEARCH_LOG")
+}
+
+// Errores 5xx capturados por el filtro global (sin body ni datos personales)
+model ErrorLog {
+  id         String   @id @default(uuid()) @map("UID_ERROR_LOG")
+  code       String   @map("STR_CODE_ERROR_LOG")
+  httpStatus Int      @map("NUM_HTTP_STATUS_ERROR_LOG")
+  method     String   @map("STR_METHOD_ERROR_LOG")
+  path       String   @map("STR_PATH_ERROR_LOG")
+  requestId  String?  @map("STR_REQUEST_ID_ERROR_LOG")
+  message    String   @map("STR_MESSAGE_ERROR_LOG")
+  createdAt  DateTime @default(now()) @map("DTM_CREATED_AT")
+
+  @@index([createdAt])
+  @@map("ERROR_LOG")
+}
