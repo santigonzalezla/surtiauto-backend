@@ -1,6 +1,5 @@
 import {Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post} from '@nestjs/common';
 import {ApiOperation, ApiTags} from '@nestjs/swagger';
-import {UserRole} from '../../../generated/prisma/client.js';
 import {UserService} from './user.service.js';
 import {CreateUserDto} from './dto/create-user.dto.js';
 import {UpdateUserDto} from './dto/update-user.dto.js';
@@ -8,6 +7,7 @@ import {Roles} from '../auth/decorators/roles.decorator.js';
 import {CurrentUser} from '../auth/decorators/current-user.decorator.js';
 import {ApiErrorCodes} from '../../common/docs/api-error-codes.decorator.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
+import {UserRole} from './entities/user.entity.js';
 
 // Gestión del equipo del panel: solo ADMIN
 @ApiTags('User')

@@ -1,20 +1,13 @@
 import {Injectable, Logger} from '@nestjs/common';
-import {ProductStatus, WhatsAppOrderStatus} from '../../../generated/prisma/client.js';
 import {PrismaService} from '../prisma/prisma.service.js';
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
+import {ProductStatus} from '../product/entities/product.entity.js';
+import {WhatsAppOrderStatus} from '../whatsapp-order/entities/whatsapp-order.entity.js';
+import type {DashboardSummary} from '../../interfaces/DashboardSummary.js';
 
 const LOW_STOCK_THRESHOLD = 5;
 const RECENT_DAYS         = 30;
-
-export interface DashboardSummary
-{
-    products:      {published: number; draft: number; archived: number; trash: number; withoutImages: number; outOfStock: number; lowStock: number};
-    categories:    number;
-    orders:        {pending: number; confirmedLast30Days: number; revenueLast30Days: number};
-    // Lo que la gente busca y no encuentra: guía para ampliar el catálogo
-    topMissingSearches: {term: string; count: number}[];
-}
 
 @Injectable()
 export class DashboardService

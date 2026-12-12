@@ -1,9 +1,9 @@
 import {ExecutionContext} from '@nestjs/common';
 import {Reflector} from '@nestjs/core';
-import {UserRole} from '../../../../generated/prisma/client.js';
 import {RolesGuard} from './roles.guard.js';
 import {BusinessException} from '../../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../../common/exceptions/error-codes.js';
+import {UserRole} from '../../user/entities/user.entity.js';
 
 const contextForRole = (role?: UserRole) => ({
     getHandler:   () => undefined,

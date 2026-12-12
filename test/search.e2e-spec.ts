@@ -1,0 +1,53 @@
+import {createTestApp, type TestApp} from './support/test-app.js';
+import {expectApiError, uniqueSuffix} from './support/http.helper.js';
+import {bearer, loginAs} from './support/auth.helper.js';
+
+// Usa el catálogo del seed: Bosch, Michelin, Pastillas Incolbest...
+describe('búsqueda', () =>
+{
+    let testApp: TestApp;
+
+    beforeAll(async () => { testApp = await createTestApp(); });
+    afterAll(async () => { await testApp.close(); });
+
+    const search      = (term: string) => testApp.api().get('/api/search').query({term});
+    const resultSkus  = (body: {data: {sku: string}[]}) => body.data.map(productCard => productCard.sku);
+
+    it.each([
+        ['bosh', 'FIL-ACE-0051'],
+        ['michelan', 'LLA-185-65-15'],
+        ['pastias', 'FRE-PAS-7731'],
+        ['FRENO SPARK', 'FRE-PAS-7731'],
+        ['fil-ace', 'FIL-ACE-0051'],
+    ])('"%s" encuentra %s (tolera errores, mayúsculas y tildes)', async (term, expectedSku) =>
+    {
+        const response = await search(term);
+
+        expect(response.status).toBe(200);
+        expect(resultSkus(response.body)).toContain(expectedSku);
+    });
+
+    it('una búsqueda sin resultados queda registrada y aparece en el dashboard', async () =>
+    {
+        const missingTerm = `zzrepuesto${uniqueSuffix().toLowerCase()}`;
+        const response    = await search(missingTerm);
+
+        expect(response.body).toEqual({data: [], total: 0});
+        expect(await testApp.prisma.searchLog.count({where: {normalizedTerm: missingTerm, resultCount: 0}})).toBe(1);
+
+        const editorToken = await loginAs(testApp, 'editor');
+        const dashboard   = await testApp.api().get('/api/dashboard/summary').set('Authorization', bearer(editorToken));
+        expect(dashboard.body.topMissingSearches).toEqual(expect.arrayContaining([{term: missingTerm, count: 1}]));
+    });
+
+    it('caracteres especiales de SQL/LIKE no rompen la búsqueda', async () =>
+    {
+        const response = await search(`%_' OR 1=1 --`);
+        expect(response.status).toBe(200);
+    });
+
+    it('menos de 2 letras responde VAL_001', async () =>
+    {
+        expectApiError(await search('a'), 400, 'VAL_001');
+    });
+});

@@ -1,18 +1,5 @@
 import type {Request} from 'express';
-import type {ErrorDefinition} from './error-codes.js';
-import type {ErrorParams, FieldError} from './business.exception.js';
-
-// Forma única de toda respuesta de error de la API
-export interface ErrorBody
-{
-    statusCode: number;
-    code:       string;
-    message:    string;
-    details?:   ErrorParams;
-    errors?:    FieldError[];
-    timestamp:  string;
-    path:       string;
-}
+import type {ErrorBody, ErrorDefinition} from '../../interfaces/ApiError.js';
 
 export const buildErrorBody = (
     request:         Request,

@@ -1,6 +1,5 @@
 import {Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post} from '@nestjs/common';
 import {ApiOperation, ApiTags} from '@nestjs/swagger';
-import {UserRole} from '../../../generated/prisma/client.js';
 import {CategoryAttributeService} from './category-attribute.service.js';
 import {CreateCategoryAttributeDto} from './dto/create-category-attribute.dto.js';
 import {UpdateCategoryAttributeDto} from './dto/update-category-attribute.dto.js';
@@ -9,6 +8,7 @@ import {Roles} from '../auth/decorators/roles.decorator.js';
 import {CurrentUser} from '../auth/decorators/current-user.decorator.js';
 import {ApiErrorCodes} from '../../common/docs/api-error-codes.decorator.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
+import {UserRole} from '../user/entities/user.entity.js';
 
 @ApiTags('Category attribute')
 @Controller('category')

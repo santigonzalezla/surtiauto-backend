@@ -1,8 +1,8 @@
 import {ApiProperty} from '@nestjs/swagger';
 import {IsEmail, IsEnum, IsString, Matches, MaxLength, MinLength} from 'class-validator';
 import {Transform} from 'class-transformer';
-import {UserRole} from '../../../../generated/prisma/client.js';
 import {PlainText} from '../../../common/security/sanitize.util.js';
+import {UserRole} from '../entities/user.entity.js';
 
 export class CreateUserDto
 {

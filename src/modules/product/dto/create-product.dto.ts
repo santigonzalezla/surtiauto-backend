@@ -3,9 +3,9 @@ import {Type} from 'class-transformer';
 import {
     ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested,
 } from 'class-validator';
-import {ProductStatus} from '../../../../generated/prisma/client.js';
 import {PlainText, RichText} from '../../../common/security/sanitize.util.js';
 import {AttributeValueInputDto, FaqInputDto, FitmentInputDto, MAX_COP_PRICE, PriceTierInputDto} from './product-relations.dto.js';
+import {ProductStatus} from '../entities/product.entity.js';
 
 export class CreateProductDto
 {

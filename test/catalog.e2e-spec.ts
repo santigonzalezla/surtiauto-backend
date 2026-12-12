@@ -1,0 +1,332 @@
+import {createTestApp, type TestApp} from './support/test-app.js';
+import {expectApiError, uniqueSuffix} from './support/http.helper.js';
+import {bearer, loginAs} from './support/auth.helper.js';
+import {attachImage, buildProductPayload, createDraftProduct, createPublishedProduct, findAttributeIds, findCategoryId} from './support/catalog.fixture.js';
+
+describe('catálogo', () =>
+{
+    let testApp: TestApp;
+    let editorToken: string;
+    let adminToken: string;
+    let tiresCategoryId: string;
+    let tireAttributeIds: Record<string, string>;
+
+    beforeAll(async () =>
+    {
+        testApp          = await createTestApp();
+        editorToken      = await loginAs(testApp, 'editor');
+        adminToken       = await loginAs(testApp, 'admin');
+        tiresCategoryId  = await findCategoryId(testApp, 'llantas');
+        tireAttributeIds = await findAttributeIds(testApp, 'llantas');
+    });
+    afterAll(async () => { await testApp.close(); });
+
+    const asEditor = (method: 'get' | 'post' | 'patch' | 'delete', path: string) => testApp.api()[method](path).set('Authorization', bearer(editorToken));
+    const asAdmin  = (method: 'get' | 'post' | 'patch' | 'delete', path: string) => testApp.api()[method](path).set('Authorization', bearer(adminToken));
+
+    const completeTireValues = (width = '205') => [
+        {categoryAttributeId: tireAttributeIds.ancho, value: width},
+        {categoryAttributeId: tireAttributeIds.perfil, value: '55'},
+        {categoryAttributeId: tireAttributeIds.rin, value: '16'},
+        {categoryAttributeId: tireAttributeIds.tipo, value: 'Radial'},
+    ];
+
+    // ─── CATEGORÍAS ──────────────────────────────────────────────────────────────
+
+    describe('categorías', () =>
+    {
+        it('la tienda lista las categorías activas con su conteo de productos', async () =>
+        {
+            const response = await testApp.api().get('/api/category');
+
+            expect(response.status).toBe(200);
+            expect(response.body).toEqual(expect.arrayContaining([expect.objectContaining({slug: 'llantas', productCount: expect.any(Number)})]));
+        });
+
+        it('una categoría inexistente responde CAT_001', async () =>
+        {
+            expectApiError(await testApp.api().get('/api/category/no-existe'), 404, 'CAT_001');
+        });
+
+        it('crea una categoría limpiando el HTML del nombre y generando el slug', async () =>
+        {
+            const suffix   = uniqueSuffix();
+            const response = await asEditor('post', '/api/category').send({name: `<b>Baterías</b> ${suffix}<script>alert(1)</script>`});
+
+            expect(response.status).toBe(201);
+            expect(response.body.name).toBe(`Baterías ${suffix}`);
+            expect(response.body.slug).toBe(`baterias-${suffix.toLowerCase()}`);
+        });
+
+        it('no deja borrar una categoría con productos vivos y dice cuántos tiene (CAT_002)', async () =>
+        {
+            const response = await asAdmin('delete', `/api/category/${tiresCategoryId}`);
+            expectApiError(response, 409, 'CAT_002');
+            expect(response.body.message).toMatch(/tiene \d+ productos/);
+        });
+    });
+
+    // ─── ATRIBUTOS POR CATEGORÍA ─────────────────────────────────────────────────
+
+    describe('atributos de la categoría', () =>
+    {
+        let categoryId: string;
+
+        beforeAll(async () =>
+        {
+            const created = await asEditor('post', '/api/category').send({name: `Baterías ${uniqueSuffix()}`});
+            categoryId    = created.body.id;
+        });
+
+        it('crea un atributo SELECT con la key derivada del nombre y las opciones limpias y sin repetir', async () =>
+        {
+            const response = await asEditor('post', `/api/category/${categoryId}/attribute`)
+                .send({name: 'Índice de carga', type: 'SELECT', options: ['88', '<b>91</b>', '91', '94'], isFilterable: true});
+
+            expect(response.status).toBe(201);
+            expect(response.body).toMatchObject({key: 'indice-de-carga', type: 'SELECT', options: ['88', '91', '94']});
+        });
+
+        it('un SELECT con menos de 2 opciones responde VAL_001', async () =>
+        {
+            const response = await asEditor('post', `/api/category/${categoryId}/attribute`).send({name: 'Terminal', type: 'SELECT', options: ['Única']});
+
+            expectApiError(response, 400, 'VAL_001');
+            expect(response.body.errors).toEqual([expect.objectContaining({field: 'options'})]);
+        });
+
+        it('un nombre repetido en la misma categoría responde DATA_002', async () =>
+        {
+            await asEditor('post', `/api/category/${categoryId}/attribute`).send({name: 'Voltaje', type: 'NUMBER', unit: 'V'});
+            expectApiError(await asEditor('post', `/api/category/${categoryId}/attribute`).send({name: 'Voltaje', type: 'NUMBER'}), 409, 'DATA_002');
+        });
+
+        it('el tipo no se puede cambiar después de crearlo', async () =>
+        {
+            const created  = await asEditor('post', `/api/category/${categoryId}/attribute`).send({name: `Amperaje ${uniqueSuffix()}`, type: 'NUMBER'});
+            const response = await asEditor('patch', `/api/category/${categoryId}/attribute/${created.body.id}`).send({type: 'TEXT'});
+
+            expectApiError(response, 400, 'VAL_001');
+        });
+
+        it('un atributo de otra categoría responde ATTR_004', async () =>
+        {
+            expectApiError(await asEditor('patch', `/api/category/${categoryId}/attribute/${tireAttributeIds.ancho}`).send({name: 'Ancho nuevo'}), 404, 'ATTR_004');
+        });
+
+        it('solo el admin puede borrar un atributo', async () =>
+        {
+            const created = await asEditor('post', `/api/category/${categoryId}/attribute`).send({name: `Temporal ${uniqueSuffix()}`, type: 'TEXT'});
+            expect((await asAdmin('delete', `/api/category/${categoryId}/attribute/${created.body.id}`)).status).toBe(200);
+        });
+    });
+
+    // ─── PRODUCTOS ───────────────────────────────────────────────────────────────
+
+    describe('reglas del producto', () =>
+    {
+        it('el precio tachado debe ser mayor que el precio base (PROD_003)', async () =>
+        {
+            const response = await asEditor('post', '/api/admin/product').send(buildProductPayload(tiresCategoryId, {basePrice: 50_000, compareAtPrice: 50_000}));
+            expectApiError(response, 400, 'PROD_003');
+        });
+
+        it.each([
+            ['repiten cantidad', [{minQuantity: 4, unitPrice: 18_000}, {minQuantity: 4, unitPrice: 17_000}]],
+            ['no bajan de precio', [{minQuantity: 4, unitPrice: 18_000}, {minQuantity: 8, unitPrice: 18_500}]],
+            ['superan el precio base', [{minQuantity: 4, unitPrice: 21_000}]],
+        ])('rechaza escalas que %s (TIER_001)', async (_label, priceTiers) =>
+        {
+            const response = await asEditor('post', '/api/admin/product').send(buildProductPayload(tiresCategoryId, {basePrice: 20_000, priceTiers}));
+            expectApiError(response, 400, 'TIER_001');
+        });
+
+        it('una escala desde 1 unidad la rechaza la validación (el precio de 1 es el base)', async () =>
+        {
+            const response = await asEditor('post', '/api/admin/product').send(buildProductPayload(tiresCategoryId, {priceTiers: [{minQuantity: 1, unitPrice: 15_000}]}));
+            expectApiError(response, 400, 'VAL_001');
+        });
+
+        it('una categoría inexistente responde CAT_001', async () =>
+        {
+            const response = await asEditor('post', '/api/admin/product').send(buildProductPayload('00000000-0000-4000-8000-000000000000'));
+            expectApiError(response, 404, 'CAT_001');
+        });
+
+        it('un SKU repetido responde DATA_002', async () =>
+        {
+            const response = await asEditor('post', '/api/admin/product').send(buildProductPayload(tiresCategoryId, {sku: 'LLA-185-65-15'}));
+            expectApiError(response, 409, 'DATA_002');
+        });
+
+        it('limpia el HTML del nombre y conserva solo el formato permitido en la descripción', async () =>
+        {
+            const response = await asEditor('post', '/api/admin/product').send(buildProductPayload(tiresCategoryId, {
+                name:        `Llanta <img src=x onerror=alert(1)>segura ${uniqueSuffix()}`,
+                description: '<p>Buen <strong>agarre</strong></p><script>robar()</script><a href="javascript:alert(1)">ver</a>',
+            }));
+
+            expect(response.status).toBe(201);
+            expect(response.body.name).not.toMatch(/[<>]/);
+            expect(response.body.description).toContain('<strong>agarre</strong>');
+            expect(response.body.description).not.toContain('script');
+            expect(response.body.description).not.toContain('javascript:');
+        });
+    });
+
+    describe('publicación', () =>
+    {
+        it('no publica un producto sin imagen (PROD_002)', async () =>
+        {
+            const product = await createDraftProduct(testApp, editorToken, tiresCategoryId, {attributeValues: completeTireValues()});
+            expectApiError(await asEditor('patch', `/api/admin/product/${product.id}`).send({status: 'PUBLISHED'}), 400, 'PROD_002');
+        });
+
+        it('no publica sin los atributos obligatorios de su categoría (ATTR_003)', async () =>
+        {
+            const product = await createDraftProduct(testApp, editorToken, tiresCategoryId);
+            await attachImage(testApp, product.id);
+
+            const response = await asEditor('patch', `/api/admin/product/${product.id}`).send({status: 'PUBLISHED'});
+            expectApiError(response, 400, 'ATTR_003');
+            expect(response.body.message).toMatch(/Ancho|Perfil|Rin/);
+        });
+
+        it('valida el valor según el tipo del atributo (ATTR_002)', async () =>
+        {
+            const response = await asEditor('post', '/api/admin/product').send(buildProductPayload(tiresCategoryId, {
+                attributeValues: [{categoryAttributeId: tireAttributeIds.ancho, value: 'ancho'}],
+            }));
+            expectApiError(response, 400, 'ATTR_002');
+        });
+
+        it('rechaza una opción que no existe en un SELECT (ATTR_002)', async () =>
+        {
+            const response = await asEditor('post', '/api/admin/product').send(buildProductPayload(tiresCategoryId, {
+                attributeValues: [{categoryAttributeId: tireAttributeIds.tipo, value: 'Cuadrada'}],
+            }));
+            expectApiError(response, 400, 'ATTR_002');
+        });
+
+        it('rechaza un atributo de otra categoría (ATTR_001)', async () =>
+        {
+            const oilAttributeIds = await findAttributeIds(testApp, 'aceites-lubricantes');
+            const response        = await asEditor('post', '/api/admin/product').send(buildProductPayload(tiresCategoryId, {
+                attributeValues: [{categoryAttributeId: oilAttributeIds.viscosidad, value: '20W-50'}],
+            }));
+            expectApiError(response, 400, 'ATTR_001');
+        });
+
+        it('un borrador no se ve en la tienda (PROD_001)', async () =>
+        {
+            const product = await createDraftProduct(testApp, editorToken, tiresCategoryId);
+            expectApiError(await testApp.api().get(`/api/product/${product.slug}`), 404, 'PROD_001');
+        });
+    });
+
+    describe('producto publicado en la tienda', () =>
+    {
+        let product: {id: string; slug: string};
+        const uniqueWidth = String(300 + Math.floor(Math.random() * 600));
+
+        beforeAll(async () =>
+        {
+            product = await createPublishedProduct(testApp, editorToken, tiresCategoryId, {attributeValues: completeTireValues(uniqueWidth)});
+        });
+
+        it('la ficha trae los atributos de la categoría con sus valores', async () =>
+        {
+            const response = await testApp.api().get(`/api/product/${product.slug}`);
+
+            expect(response.status).toBe(200);
+            expect(response.body.attributes).toEqual(expect.arrayContaining([
+                expect.objectContaining({key: 'ancho', value: uniqueWidth, unit: 'mm'}),
+                expect.objectContaining({key: 'tipo', value: 'Radial'}),
+            ]));
+        });
+
+        it('se filtra por atributos en la categoría', async () =>
+        {
+            const matching = await testApp.api().get(`/api/product?category=llantas&attributes=ancho:${uniqueWidth},rin:16`);
+            const other    = await testApp.api().get(`/api/product?category=llantas&attributes=ancho:${uniqueWidth},rin:17`);
+
+            expect(matching.body.data.map((productCard: {id: string}) => productCard.id)).toEqual([product.id]);
+            expect(other.body.data).toEqual([]);
+        });
+
+        it('los filtros de la categoría ofrecen los valores reales', async () =>
+        {
+            const response    = await testApp.api().get('/api/category/llantas/filters');
+            const widthFilter = response.body.find((categoryFilter: {key: string}) => categoryFilter.key === 'ancho');
+
+            expect(widthFilter.values).toContain(uniqueWidth);
+        });
+
+        it('al renombrarlo cambia el slug y el viejo redirige al nuevo', async () =>
+        {
+            const renamed = await asEditor('patch', `/api/admin/product/${product.id}`).send({name: `Llanta renombrada ${uniqueSuffix()}`});
+            expect(renamed.status).toBe(200);
+            expect(renamed.body.slug).not.toBe(product.slug);
+
+            const redirect = await testApp.api().get(`/api/product/slug-redirect/${product.slug}`);
+            expect(redirect.body).toEqual({slug: renamed.body.slug});
+            product = {id: product.id, slug: renamed.body.slug};
+        });
+
+        it('aparece en el sitemap, el conteo y el feed', async () =>
+        {
+            const [sitemap, count, feed] = await Promise.all([
+                testApp.api().get('/api/product/sitemap'),
+                testApp.api().get('/api/product/count'),
+                testApp.api().get('/api/product/feed'),
+            ]);
+
+            expect(sitemap.body.map((sitemapEntry: {slug: string}) => sitemapEntry.slug)).toContain(product.slug);
+            expect(count.body.count).toBeGreaterThan(0);
+            expect(feed.status).toBe(200);
+        });
+
+        it('a la papelera sale de la tienda, y al restaurarlo vuelve como borrador', async () =>
+        {
+            expect((await asAdmin('delete', `/api/admin/product/${product.id}`)).status).toBe(200);
+            expectApiError(await testApp.api().get(`/api/product/${product.slug}`), 404, 'PROD_001');
+
+            const restored = await asAdmin('post', `/api/admin/product/${product.id}/restore`);
+            expect(restored.body.status).toBe('DRAFT');
+        });
+    });
+
+    describe('cambio de categoría', () =>
+    {
+        it('borra los valores de los atributos de la categoría anterior', async () =>
+        {
+            const product         = await createDraftProduct(testApp, editorToken, tiresCategoryId, {attributeValues: completeTireValues()});
+            const filtersCategory = await findCategoryId(testApp, 'filtros');
+
+            const response = await asEditor('patch', `/api/admin/product/${product.id}`).send({categoryId: filtersCategory});
+
+            expect(response.status).toBe(200);
+            expect(await testApp.prisma.productAttributeValue.count({where: {productId: product.id}})).toBe(0);
+        });
+    });
+
+    describe('imágenes', () =>
+    {
+        it('no deja quitar la última imagen de un producto publicado (PROD_002)', async () =>
+        {
+            const product = await createPublishedProduct(testApp, editorToken, tiresCategoryId, {attributeValues: completeTireValues()});
+            const image   = await testApp.prisma.productImage.findFirstOrThrow({where: {productId: product.id}});
+
+            expectApiError(await asEditor('delete', `/api/admin/product/${product.id}/image/${image.id}`), 400, 'PROD_002');
+        });
+
+        it('sin R2 configurado la subida responde FILE_003 (nunca un 500)', async () =>
+        {
+            const product  = await createDraftProduct(testApp, editorToken, tiresCategoryId);
+            const response = await asEditor('post', `/api/admin/product/${product.id}/image`).field('alt', 'Foto de prueba').attach('file', Buffer.from('no es una imagen'), 'foto.png');
+
+            expect(response.status).toBeLessThan(500);
+            expect(response.body.code).toMatch(/^(FILE_002|FILE_003)$/);
+        });
+    });
+});

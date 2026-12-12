@@ -1,8 +1,8 @@
 import {ApiProperty} from '@nestjs/swagger';
 import {Transform, Type} from 'class-transformer';
 import {IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min} from 'class-validator';
-import {ProductStatus} from '../../../../generated/prisma/client.js';
 import {PlainText} from '../../../common/security/sanitize.util.js';
+import {ProductStatus} from '../entities/product.entity.js';
 
 export const PRODUCT_SORTS = ['recommended', 'price-asc', 'price-desc', 'newest', 'name'] as const;
 export type ProductSort = (typeof PRODUCT_SORTS)[number];

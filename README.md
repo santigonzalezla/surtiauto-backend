@@ -1,132 +1,149 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Surtiauto API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend de **Surtiauto by Palermo**, la tienda en línea de repuestos y productos de aseo automotriz. Cobra por escala de cantidad y el pedido se cierra por WhatsApp.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+- **Tienda (pública):** catálogo con categorías, atributos propios por categoría (ancho, perfil y rin en llantas; viscosidad en aceites), compatibilidad por vehículo y búsqueda tolerante a errores de escritura.
+- **Carrito:** el precio se calcula siempre en el servidor con las escalas vigentes. El pedido genera el mensaje y el enlace de WhatsApp.
+- **Panel (privado):** productos, categorías y atributos, secciones del inicio, pedidos, usuarios, configuración y dashboard.
+- **Medición:** cuando el equipo confirma una venta, el backend envía el evento `purchase` a GA4 por Measurement Protocol.
 
-## Description
+El frontend (Next.js en Vercel) vive en otro repositorio y consume esta API.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Stack
 
-## Project setup
+| Área | Herramienta |
+|---|---|
+| Runtime | Node 24, NestJS 12 (ESM), TypeScript 6 |
+| Datos | PostgreSQL 17, Prisma 7 con `adapter-pg`, `pg_trgm` + `unaccent` para la búsqueda |
+| Archivos | Cloudflare R2: imágenes (bucket público) y archivo de registros (bucket privado) |
+| Seguridad | helmet, CORS con allowlist, throttler, sanitize-html, argon2, JWT con refresh en cookie httpOnly |
+| Observabilidad | nestjs-pino, Sentry, Terminus (health checks), Swagger + Scalar |
+| Calidad | oxlint (type-aware), vitest + supertest, GitHub Actions, Dependabot |
+| Paquetes | pnpm 11 (únicamente) |
+
+## Puesta en marcha
+
+Requisitos: Node 24, pnpm 11 y Docker.
 
 ```bash
-$ pnpm install
+pnpm install
+cp .env.example .env              # completa los secretos (JWT_* de 32+ caracteres)
+docker compose up -d              # Postgres de desarrollo en el puerto 5433
+pnpm db:deploy                    # aplica las migraciones
+pnpm seed                         # usuarios admin/editor (SEED_*) y catálogo de ejemplo
+pnpm start:dev                    # http://localhost:5001/api
 ```
 
-## Compile and run the project
+- Documentación interactiva: http://localhost:5001/api/docs (Scalar). Para probar rutas del panel, haz login en `POST /api/auth/login` y pega el `accessToken` en *Authentication → Bearer*.
+- Especificación OpenAPI: http://localhost:5001/api/openapi.json
+- Salud: `GET /api/health/live` y `GET /api/health/ready`
+
+Sin R2 configurado la API funciona igual: la subida de imágenes responde `FILE_003` y el archivo de registros no corre. Sin GA4 no se envía el `purchase`, y sin Sentry no se reportan los errores.
+
+## Scripts
+
+| Script | Qué hace |
+|---|---|
+| `pnpm start:dev` | API con recarga en caliente |
+| `pnpm build` / `pnpm start:prod` | Compila (incluye `prisma generate`) y arranca la versión compilada |
+| `pnpm lint` | oxlint con reglas de tipos sobre `src/` y `test/` |
+| `pnpm test` | Tests unitarios (helpers puros, reglas de precio, guards) |
+| `pnpm test:e2e:db` | Levanta (o recrea limpio) el Postgres de pruebas en memoria, en el puerto 5434 |
+| `pnpm test:e2e` | Suite e2e: la app completa contra el Postgres de pruebas |
+| `pnpm db:migrate` | Crea una migración nueva en desarrollo |
+| `pnpm db:deploy` | Aplica las migraciones pendientes |
+| `pnpm db:studio` | Prisma Studio |
+| `pnpm openapi:export` | Exporta el OpenAPI para generar los tipos del frontend (después de `pnpm build`) |
+
+## Tests
 
 ```bash
-# development
-$ pnpm run start
-
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+pnpm test                         # unitarios, sin base de datos
+pnpm test:e2e:db && pnpm test:e2e # e2e contra Postgres real
 ```
 
-## Run tests
+La suite e2e levanta la app con la misma configuración de producción (`src/app.setup.ts`) y prueba de punta a punta:
+- **Auth:** cookie de refresh, rotación, CSRF por `Origin`, bloqueo tras 5 intentos y rate limit.
+- **Permisos:** barrido de todas las rutas del panel: sin sesión → 401, editor en ruta de admin → 403.
+- **Catálogo:** atributos por categoría, reglas de publicación, escalas, sanitización XSS y redirección de slugs.
+- **Pedido por WhatsApp:** cotización con escalas, stock, confirmación que descuenta inventario, auditoría.
+- **Búsqueda:** tolerancia a errores ("bosh" encuentra Bosch) y registro de búsquedas sin resultado.
+- **Seguridad:** headers de helmet, CSP, CORS, límite de body y forma única de los errores.
 
-```bash
-# unit tests
-$ pnpm run test
+Por seguridad, la suite solo corre contra una base cuyo nombre termine en `_test`. Nunca usa tu `.env` de desarrollo.
 
-# e2e tests
-$ pnpm run test:e2e
+## Estructura
 
-# test coverage
-$ pnpm run test:cov
+```
+src/
+├── main.ts / app.setup.ts     arranque; app.setup lo comparten main y la suite e2e
+├── app.module.ts              módulos, guards globales (JWT → throttler → roles), filtros e interceptor
+├── config/                    variables de entorno validadas con Joi (el único lugar que lee process.env)
+├── common/
+│   ├── exceptions/            catálogo de códigos de error y BusinessException
+│   ├── filters/               toda respuesta de error sale con {statusCode, code, message}
+│   ├── security/              helmet, CORS, OriginGuard (CSRF), sanitización, throttler por IP/usuario
+│   ├── docs/                  Swagger + Scalar
+│   └── utils/                 helpers puros genéricos
+├── interfaces/                tipos que no son entidades (AuthTokens, OrderQuote, Paginated…)
+├── modules/<feature>/         controller delgado + service(s) + dto/ + entities/
+│   └── prisma/                PrismaService y prisma.types.ts (alias del ORM)
+└── utils/                     integraciones con módulo propio: storage (R2), revalidation (Next), analytics (GA4)
+prisma/                        schema, migraciones y seed
+test/                          suite e2e (*.e2e-spec.ts) y sus helpers en test/support/
 ```
 
-## Deployment
+Módulos de negocio: `auth`, `user`, `category` (con atributos), `product`, `search`, `section`, `whatsapp-order`, `setting`, `consent`, `dashboard`, `audit-log`, `health` y `log-archive`.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Convenciones
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+- **Nombres en inglés, claros y completos:** `cartItem`, `priceTier`, `requestError`. Nunca `c`, `e` ni `tmp`; oxlint (`id-length`) lo impide. Comentarios, logs, errores y textos en español, tuteando.
+- **Estilo:** llaves Allman, 4 espacios, comillas simples, `=` y `:` alineados en bloques, guardas de una línea.
+- **Entidades:** todo service devuelve una entidad `XEntity implements <ModeloPrisma>` (o una proyección con `Pick`/`Omit` del modelo). Solo las entidades y `prisma.types.ts` importan `generated/prisma`.
+- **Prisma:** columnas con prefijo de tipo (`STR_`, `NUM_`, `DEC_`, `DTM_`…), tablas en UPPER_SNAKE con `@@map`, uuid + `numId` y borrado suave con `deletedAt`.
+- **Errores:** las reglas de negocio lanzan `BusinessException(ErrorCode.X)`. El cliente siempre recibe un código del catálogo (`src/common/exceptions/error-codes.ts`) con su mensaje en español, nunca un error crudo del servidor.
 
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
+## Errores
+
+```json
+{"statusCode": 409, "code": "STOCK_001", "message": "No hay unidades suficientes de este producto. Quedan 3.", "details": {"available": 3}, "timestamp": "…", "path": "/api/whatsapp-order"}
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+| Prefijo | Área |
+|---|---|
+| `AUTH_` · `USER_` | Sesión, permisos y usuarios del panel |
+| `PROD_` · `TIER_` · `CAT_` · `ATTR_` | Catálogo, escalas de precio, categorías y atributos |
+| `STOCK_` · `CART_` · `ORDER_` | Carrito y pedidos por WhatsApp |
+| `VAL_` · `DATA_` · `FILE_` · `RATE_` · `SRV_` | Validación, datos, archivos, rate limit y errores del servidor |
 
-## Observability
+`VAL_001` trae `errors` por campo para pintarlos en el formulario.
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+## Seguridad
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
+- **helmet:** CSP `default-src 'none'` en la API (Scalar tiene la suya en `/api/docs`), HSTS y `noSniff`.
+- **CORS:** allowlist (`surtiauto.com.co`, y además `localhost` y las previews de Vercel fuera de producción). Nunca `*`.
+- **Entradas:** `ValidationPipe` con whitelist estricto, `@PlainText`/`@RichText` con sanitize-html, límite de 100 kb en el body y `hpp`.
+- **Auth:** access token en el header `Authorization`. El refresh va solo en una cookie httpOnly (`sa_rt`, `path=/api/auth`), se rota en cada uso, se guarda como hash y exige un `Origin` permitido.
+- **Abuso:** throttler por usuario o IP real (`trust proxy`), con límites más estrictos en login, pedidos, consentimiento y búsqueda, y bloqueo de la cuenta tras 5 intentos fallidos.
+- **Logs:** redactan tokens, cookies y contraseñas.
 
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
+## Registros y datos personales
 
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+- **Tablas de registro:** `AuditLog` (acciones del panel), `SearchLog`, `ErrorLog` y `ConsentRecord` (prueba del consentimiento de cookies, Ley 1581, con la IP truncada).
+- **Archivo:** un cron diario (03:00, hora de Bogotá) mueve las filas de más de `LOG_RETENTION_DAYS` días (14 por defecto) a R2 privado en JSONL comprimido. Verifica la subida antes de borrar.
+- **Pendiente:** un script `logs:fetch` para descargar y descomprimir un rango del archivo. Mientras tanto, los archivos se descargan desde el panel de R2.
 
-```bash
-$ npx @nestjs/observe link
-```
+## CI
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+GitHub Actions corre en cada PR y en cada push a `main`:
+1. Lint, tipos, build y unitarios.
+2. e2e contra un servicio de Postgres 17.
+3. `pnpm audit` sin vulnerabilidades altas.
 
-Or do it by hand:
+Dependabot agrupa las actualizaciones semanales.
 
-```bash
-$ pnpm install @nestjs/observe
-```
+## Despliegue
 
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
+Pendiente para la fase de despliegue: Railway (API y Postgres), Cloudflare delante de la API y reglas de ciclo de vida en R2. El health check de Railway apunta a `/api/health/ready`, que responde 503 si la base de datos no contesta.
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Variables de producción: ver `.env.example`. En producción `/api/docs` exige `DOCS_USER` y `DOCS_PASSWORD` (16+ caracteres), o se apaga con `DOCS_ENABLED=false`.

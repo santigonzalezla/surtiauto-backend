@@ -1,7 +1,6 @@
 import {Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query} from '@nestjs/common';
 import {ApiOperation, ApiTags} from '@nestjs/swagger';
 import {Throttle} from '@nestjs/throttler';
-import {UserRole} from '../../../generated/prisma/client.js';
 import {Public} from '../auth/decorators/public.decorator.js';
 import {Roles} from '../auth/decorators/roles.decorator.js';
 import {CurrentUser} from '../auth/decorators/current-user.decorator.js';
@@ -11,6 +10,7 @@ import {WhatsAppOrderService} from './whatsapp-order.service.js';
 import {QuoteOrderDto} from './dto/order-item.dto.js';
 import {CreateWhatsAppOrderDto} from './dto/create-whatsapp-order.dto.js';
 import {WhatsAppOrderFiltersDto} from './dto/whatsapp-order-filters.dto.js';
+import {UserRole} from '../user/entities/user.entity.js';
 
 const CART_ERROR_CODES = [ErrorCode.PROD_001, ErrorCode.CART_001, ErrorCode.STOCK_001, ErrorCode.STOCK_002, ErrorCode.VAL_001] as const;
 

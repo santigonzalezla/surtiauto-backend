@@ -1,20 +1,8 @@
-import {AttributeType} from '../../../generated/prisma/client.js';
+import {AttributeType} from './entities/category-attribute.entity.js';
+import type {AttributeDefinition, NormalizedAttributeValue} from '../../interfaces/AttributeValue.js';
 
 // ─── VALORES DE ATRIBUTOS DE CATEGORÍA ─────────────────────────────────────────
 // El valor llega siempre como texto desde el panel y se normaliza según el tipo del atributo.
-
-export interface AttributeDefinition
-{
-    name:    string;
-    type:    AttributeType;
-    options: string[];
-}
-
-export interface NormalizedAttributeValue
-{
-    value:       string;
-    numberValue: number | null;
-}
 
 const BOOLEAN_VALUES: Record<string, string> = {true: 'Sí', false: 'No', 'sí': 'Sí', si: 'Sí', no: 'No'};
 

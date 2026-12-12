@@ -1,10 +1,11 @@
-import {Prisma, ProductStatus} from '../../../generated/prisma/client.js';
 import {parseAttributeFilters} from '../category/attribute-value.util.js';
 import type {AdminProductFiltersDto, ProductFiltersDto, ProductSort} from './dto/product-filters.dto.js';
+import {ProductStatus} from './entities/product.entity.js';
+import type {ProductOrderByInput, ProductWhereInput} from '../prisma/prisma.types.js';
 
 export const DEFAULT_PAGE_SIZE = 24;
 
-export const PRODUCT_ORDER_BY: Record<ProductSort, Prisma.ProductOrderByWithRelationInput[]> = {
+export const PRODUCT_ORDER_BY: Record<ProductSort, ProductOrderByInput[]> = {
     'recommended': [{isFeatured: 'desc'}, {sortOrder: 'asc'}, {createdAt: 'desc'}],
     'price-asc':   [{basePrice: 'asc'}, {id: 'asc'}],
     'price-desc':  [{basePrice: 'desc'}, {id: 'asc'}],
@@ -13,13 +14,13 @@ export const PRODUCT_ORDER_BY: Record<ProductSort, Prisma.ProductOrderByWithRela
 };
 
 // Cada filtro de atributo exige que el producto tenga ese valor (AND entre atributos)
-const buildAttributeConditions = (rawAttributeFilters: string | undefined): Prisma.ProductWhereInput[] =>
+const buildAttributeConditions = (rawAttributeFilters: string | undefined): ProductWhereInput[] =>
     Object.entries(parseAttributeFilters(rawAttributeFilters)).map(([attributeKey, attributeValue]) => ({
         attributeValues: {some: {value: {equals: attributeValue, mode: 'insensitive'}, categoryAttribute: {key: attributeKey}}},
     }));
 
 // Filtros que comparten la tienda y el panel
-const buildCatalogWhere = (filters: ProductFiltersDto): Prisma.ProductWhereInput => ({
+const buildCatalogWhere = (filters: ProductFiltersDto): ProductWhereInput => ({
     AND: buildAttributeConditions(filters.attributes),
     ...(filters.category && {category: {slug: filters.category}}),
     ...(filters.brand    && {brand: {equals: filters.brand, mode: 'insensitive'}}),
@@ -36,14 +37,14 @@ const buildCatalogWhere = (filters: ProductFiltersDto): Prisma.ProductWhereInput
 });
 
 // La tienda solo ve lo publicado, vivo y en categorías activas
-export const buildPublicWhere = (filters: ProductFiltersDto): Prisma.ProductWhereInput => ({
+export const buildPublicWhere = (filters: ProductFiltersDto): ProductWhereInput => ({
     ...buildCatalogWhere(filters),
     status:    ProductStatus.PUBLISHED,
     deletedAt: null,
     category:  {isActive: true, deletedAt: null, ...(filters.category && {slug: filters.category})},
 });
 
-export const buildAdminWhere = (filters: AdminProductFiltersDto): Prisma.ProductWhereInput => ({
+export const buildAdminWhere = (filters: AdminProductFiltersDto): ProductWhereInput => ({
     ...buildCatalogWhere(filters),
     ...(filters.status && {status: filters.status}),
     deletedAt: filters.inTrash ? {not: null} : null,

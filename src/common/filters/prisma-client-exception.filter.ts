@@ -1,8 +1,8 @@
 import {ArgumentsHost, Catch, ExceptionFilter, Injectable, Logger} from '@nestjs/common';
 import type {Request, Response} from 'express';
-import {Prisma} from '../../../generated/prisma/client.js';
 import {ERROR_CATALOG, ErrorCode} from '../exceptions/error-codes.js';
 import {buildErrorBody} from '../exceptions/error-body.util.js';
+import {KnownDatabaseError} from '../../modules/prisma/prisma.types.js';
 
 // El mapeo de códigos de Prisma vive SOLO aquí. El mensaje técnico de Prisma va al log, nunca al cliente.
 const PRISMA_TO_ERROR_CODE: Record<string, ErrorCode> = {
@@ -14,12 +14,12 @@ const PRISMA_TO_ERROR_CODE: Record<string, ErrorCode> = {
 };
 
 @Injectable()
-@Catch(Prisma.PrismaClientKnownRequestError)
+@Catch(KnownDatabaseError)
 export class PrismaClientExceptionFilter implements ExceptionFilter
 {
     private readonly logger = new Logger(PrismaClientExceptionFilter.name);
 
-    catch(exception: Prisma.PrismaClientKnownRequestError, host: ArgumentsHost)
+    catch(exception: KnownDatabaseError, host: ArgumentsHost)
     {
         const httpContext     = host.switchToHttp();
         const response        = httpContext.getResponse<Response>();

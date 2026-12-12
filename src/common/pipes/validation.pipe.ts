@@ -1,5 +1,6 @@
 import {ValidationPipe, type ValidationError} from '@nestjs/common';
-import {BusinessException, type FieldError} from '../exceptions/business.exception.js';
+import {BusinessException} from '../exceptions/business.exception.js';
+import type {FieldError} from '../../interfaces/ApiError.js';
 import {ErrorCode} from '../exceptions/error-codes.js';
 
 // Mensajes por defecto de class-validator que el cliente sí puede ver: se traducen

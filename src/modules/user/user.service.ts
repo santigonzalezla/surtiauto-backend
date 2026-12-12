@@ -1,6 +1,5 @@
 import {HttpException, Injectable, Logger} from '@nestjs/common';
 import * as argon2 from 'argon2';
-import {UserRole} from '../../../generated/prisma/client.js';
 import {PrismaService} from '../prisma/prisma.service.js';
 import {AuditLogService} from '../audit-log/audit-log.service.js';
 import {BusinessException} from '../../common/exceptions/business.exception.js';
@@ -8,23 +7,13 @@ import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import {isPrismaKnownError} from '../../common/utils/prisma-error.util.js';
 import {CreateUserDto} from './dto/create-user.dto.js';
 import {UpdateUserDto} from './dto/update-user.dto.js';
+import {UserRole, type PanelUserEntity} from './entities/user.entity.js';
 
 // Nunca se devuelve el hash de la contraseña ni los datos de bloqueo
 const SAFE_USER_SELECT = {
     id: true, email: true, firstName: true, lastName: true,
     role: true, isActive: true, lastLoginAt: true, createdAt: true,
 } as const;
-
-export type PanelUser = {
-    id:          string;
-    email:       string;
-    firstName:   string;
-    lastName:    string;
-    role:        UserRole;
-    isActive:    boolean;
-    lastLoginAt: Date | null;
-    createdAt:   Date;
-};
 
 @Injectable()
 export class UserService
@@ -36,7 +25,7 @@ export class UserService
         private readonly auditLogService: AuditLogService,
     ) {}
 
-    async findAll(): Promise<PanelUser[]>
+    async findAll(): Promise<PanelUserEntity[]>
     {
         try
         {
@@ -53,7 +42,7 @@ export class UserService
         }
     }
 
-    async create(dto: CreateUserDto, actorUserId: string): Promise<PanelUser>
+    async create(dto: CreateUserDto, actorUserId: string): Promise<PanelUserEntity>
     {
         try
         {
@@ -76,7 +65,7 @@ export class UserService
         }
     }
 
-    async update(userId: string, dto: UpdateUserDto, actorUserId: string): Promise<PanelUser>
+    async update(userId: string, dto: UpdateUserDto, actorUserId: string): Promise<PanelUserEntity>
     {
         try
         {

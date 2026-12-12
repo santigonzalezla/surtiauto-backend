@@ -1,0 +1,81 @@
+# CI del backend: en cada PR y en cada push a main. Ningún paso necesita secretos ni servicios de Railway.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # prisma.config.ts exige una URL aunque generate no se conecte
+  DATABASE_URL: postgresql://surtiauto:surtiauto@localhost:5432/surtiauto_test
+
+jobs:
+  quality:
+    name: lint, tipos, build y unitarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4          # versión tomada de packageManager en package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec prisma generate
+      - run: pnpm lint
+      - run: pnpm exec tsc --noEmit -p tsconfig.json
+      - run: pnpm build
+      - run: pnpm test
+
+  e2e:
+    name: e2e contra Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine          # mismo major que Railway
+        env:
+          POSTGRES_USER: surtiauto
+          POSTGRES_PASSWORD: surtiauto
+          POSTGRES_DB: surtiauto_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U surtiauto -d surtiauto_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgresql://surtiauto:surtiauto@localhost:5432/surtiauto_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec prisma generate
+      - run: pnpm test:e2e
+
+  audit:
+    name: dependencias sin vulnerabilidades altas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm audit --audit-level=high

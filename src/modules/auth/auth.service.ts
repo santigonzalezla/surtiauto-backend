@@ -10,22 +10,8 @@ import type {AccessTokenPayload, RefreshSession, RefreshTokenPayload} from '../.
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import {LoginDto} from './dto/login.dto.js';
-
-export interface AuthTokens
-{
-    accessToken:      string;
-    refreshToken:     string;
-    refreshExpiresAt: Date;
-}
-
-export interface SessionUser
-{
-    id:        string;
-    email:     string;
-    firstName: string;
-    lastName:  string;
-    role:      AccessTokenPayload['role'];
-}
+import type {AuthTokens} from '../../interfaces/AuthTokens.js';
+import type {SessionUserEntity} from './entities/session-user.entity.js';
 
 // Tras MAX_FAILED_LOGINS intentos fallidos seguidos, la cuenta se bloquea LOCK_MINUTES minutos
 const MAX_FAILED_LOGINS = 5;
@@ -120,7 +106,7 @@ export class AuthService
 
     // ─── PERFIL ──────────────────────────────────────────────────────────────────
 
-    async getProfile(userId: string): Promise<SessionUser>
+    async getProfile(userId: string): Promise<SessionUserEntity>
     {
         try
         {

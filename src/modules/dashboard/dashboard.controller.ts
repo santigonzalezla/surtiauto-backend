@@ -1,8 +1,8 @@
 import {Controller, Get} from '@nestjs/common';
 import {ApiOperation, ApiTags} from '@nestjs/swagger';
-import {UserRole} from '../../../generated/prisma/client.js';
 import {DashboardService} from './dashboard.service.js';
 import {Roles} from '../auth/decorators/roles.decorator.js';
+import {UserRole} from '../user/entities/user.entity.js';
 
 @ApiTags('Dashboard')
 @Controller('dashboard')

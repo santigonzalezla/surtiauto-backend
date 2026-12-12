@@ -1,5 +1,4 @@
 import {HttpException, Injectable, Logger} from '@nestjs/common';
-import {Prisma, ProductStatus} from '../../../generated/prisma/client.js';
 import {PrismaService} from '../prisma/prisma.service.js';
 import {AuditLogService} from '../audit-log/audit-log.service.js';
 import {RevalidationService} from '../../utils/revalidation/revalidation.service.js';
@@ -10,12 +9,11 @@ import {isPrismaKnownError} from '../../common/utils/prisma-error.util.js';
 import {CreateProductDto} from './dto/create-product.dto.js';
 import {UpdateProductDto} from './dto/update-product.dto.js';
 import type {FitmentInputDto, PriceTierInputDto} from './dto/product-relations.dto.js';
-import type {ProductDetailEntity} from './entities/product.entity.js';
+import {ProductStatus, type ProductDetailEntity} from './entities/product.entity.js';
 import {arePriceTiersValid} from './price-tier.util.js';
 import {ProductAttributeService} from './product-attribute.service.js';
 import {ProductQueryService} from './product-query.service.js';
-
-type TransactionClient = Prisma.TransactionClient;
+import type {InputJsonValue, TransactionClient} from '../prisma/prisma.types.js';
 
 // Escritura del catálogo desde el panel. Todo cambio de un producto y sus listas anidadas
 // (escalas, compatibilidad, atributos) va en una sola transacción.
@@ -235,7 +233,7 @@ export class ProductAdminService
         if (fitments.length > 0) await transaction.fitment.createMany({data: fitments.map(fitment => ({...fitment, productId}))});
     }
 
-    private toFaqsJson(faqs: {question: string; answer: string}[] | undefined): Prisma.InputJsonValue | undefined
+    private toFaqsJson(faqs: {question: string; answer: string}[] | undefined): InputJsonValue | undefined
     {
         return faqs ? faqs.map(faq => ({question: faq.question, answer: faq.answer})) : undefined;
     }

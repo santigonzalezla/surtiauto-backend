@@ -1,6 +1,5 @@
 import {Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post} from '@nestjs/common';
 import {ApiOperation, ApiTags} from '@nestjs/swagger';
-import {UserRole} from '../../../generated/prisma/client.js';
 import {Public} from '../auth/decorators/public.decorator.js';
 import {Roles} from '../auth/decorators/roles.decorator.js';
 import {CurrentUser} from '../auth/decorators/current-user.decorator.js';
@@ -9,6 +8,7 @@ import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import {SectionService} from './section.service.js';
 import {CreateSectionDto} from './dto/create-section.dto.js';
 import {UpdateSectionDto} from './dto/update-section.dto.js';
+import {UserRole} from '../user/entities/user.entity.js';
 
 @ApiTags('Section')
 @Controller()

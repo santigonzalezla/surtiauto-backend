@@ -1,6 +1,5 @@
 import {Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post} from '@nestjs/common';
 import {ApiOperation, ApiTags} from '@nestjs/swagger';
-import {UserRole} from '../../../generated/prisma/client.js';
 import {CategoryService} from './category.service.js';
 import {CreateCategoryDto} from './dto/create-category.dto.js';
 import {UpdateCategoryDto} from './dto/update-category.dto.js';
@@ -9,6 +8,7 @@ import {Roles} from '../auth/decorators/roles.decorator.js';
 import {CurrentUser} from '../auth/decorators/current-user.decorator.js';
 import {ApiErrorCodes} from '../../common/docs/api-error-codes.decorator.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
+import {UserRole} from '../user/entities/user.entity.js';
 
 @ApiTags('Category')
 @Controller('category')
@@ -67,7 +67,7 @@ export class CategoryController
     @Roles(UserRole.ADMIN)
     @HttpCode(HttpStatus.OK)
     @ApiOperation({summary: 'Eliminar una categoría sin productos'})
-    @ApiErrorCodes(ErrorCode.CAT_001, ErrorCode.DATA_003)
+    @ApiErrorCodes(ErrorCode.CAT_001, ErrorCode.CAT_002)
     async remove(@Param('id', ParseUUIDPipe) categoryId: string, @CurrentUser('userId') actorUserId: string)
     {
         return this.categoryService.remove(categoryId, actorUserId);

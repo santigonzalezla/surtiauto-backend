@@ -1,11 +1,10 @@
 import {HttpException, Injectable, Logger} from '@nestjs/common';
-import {ProductStatus} from '../../../generated/prisma/client.js';
 import {PrismaService} from '../prisma/prisma.service.js';
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import type {Paginated} from '../../interfaces/Paginated.js';
 import type {AdminProductFiltersDto, ProductFiltersDto} from './dto/product-filters.dto.js';
-import type {ProductCardEntity, ProductDetailEntity} from './entities/product.entity.js';
+import {ProductStatus, type AdminProductCardEntity, type ProductCardEntity, type ProductDetailEntity, type ProductFeedItemEntity, type ProductSitemapEntryEntity} from './entities/product.entity.js';
 import {PRODUCT_CARD_INCLUDE, PRODUCT_DETAIL_INCLUDE, toProductCard, toProductDetail} from './product.mapper.js';
 import {buildAdminWhere, buildPublicWhere, DEFAULT_PAGE_SIZE, PRODUCT_ORDER_BY} from './product-where.util.js';
 
@@ -107,7 +106,7 @@ export class ProductQueryService
 
     // ─── SEO ─────────────────────────────────────────────────────────────────────
 
-    async findSitemapEntries(): Promise<{slug: string; updatedAt: Date}[]>
+    async findSitemapEntries(): Promise<ProductSitemapEntryEntity[]>
     {
         try
         {
@@ -134,7 +133,7 @@ export class ProductQueryService
     }
 
     // Base de los feeds de Google Merchant, Meta y OpenAI (el frontend los arma en XML o JSONL)
-    async findFeedItems()
+    async findFeedItems(): Promise<ProductFeedItemEntity[]>
     {
         try
         {
@@ -149,12 +148,11 @@ export class ProductQueryService
                 },
             });
 
-            return products.map(product => ({
+            return products.map(({images, ...product}) => ({
                 ...product,
                 basePrice:      Number(product.basePrice),
                 compareAtPrice: product.compareAtPrice === null ? null : Number(product.compareAtPrice),
-                imageUrls:      product.images.map(productImage => productImage.url),
-                images:         undefined,
+                imageUrls:      images.map(productImage => productImage.url),
             }));
         }
         catch (error)
@@ -166,7 +164,7 @@ export class ProductQueryService
 
     // ─── PANEL ───────────────────────────────────────────────────────────────────
 
-    async findAdmin(filters: AdminProductFiltersDto): Promise<Paginated<ProductCardEntity & {status: ProductStatus}>>
+    async findAdmin(filters: AdminProductFiltersDto): Promise<Paginated<AdminProductCardEntity>>
     {
         try
         {

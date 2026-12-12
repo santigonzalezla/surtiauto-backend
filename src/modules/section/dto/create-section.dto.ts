@@ -1,8 +1,8 @@
 import {ApiProperty} from '@nestjs/swagger';
 import {Type} from 'class-transformer';
 import {ArrayMaxSize, IsArray, IsBoolean, IsDate, IsEnum, IsInt, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength} from 'class-validator';
-import {SectionType} from '../../../../generated/prisma/client.js';
 import {PlainText} from '../../../common/security/sanitize.util.js';
+import {SectionType} from '../entities/section.entity.js';
 
 export class CreateSectionDto
 {

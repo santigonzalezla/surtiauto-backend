@@ -1,6 +1,5 @@
 import {Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, UploadedFile, UseInterceptors} from '@nestjs/common';
 import {ApiConsumes, ApiOperation, ApiTags} from '@nestjs/swagger';
-import {UserRole} from '../../../generated/prisma/client.js';
 import {Roles} from '../auth/decorators/roles.decorator.js';
 import {CurrentUser} from '../auth/decorators/current-user.decorator.js';
 import {ApiErrorCodes} from '../../common/docs/api-error-codes.decorator.js';
@@ -14,6 +13,7 @@ import {UpdateProductDto} from './dto/update-product.dto.js';
 import {AdminProductFiltersDto} from './dto/product-filters.dto.js';
 import {UploadImageDto} from './dto/upload-image.dto.js';
 import {ReorderImagesDto} from './dto/reorder-images.dto.js';
+import {UserRole} from '../user/entities/user.entity.js';
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 

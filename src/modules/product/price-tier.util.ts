@@ -1,13 +1,8 @@
+import type {PriceTierInput} from '../../interfaces/PriceTierInput.js';
 // ─── PRECIO POR ESCALA ─────────────────────────────────────────────────────────
 // basePrice es el precio de 1 unidad. Cada escala baja el precio unitario desde una cantidad mínima:
 //   basePrice 12.000 · {minQuantity: 6, unitPrice: 10.500} · {minQuantity: 12, unitPrice: 9.800}
 // Funciones puras: las usan el producto (al guardar) y el pedido (al calcular el total).
-
-export interface PriceTierInput
-{
-    minQuantity: number;
-    unitPrice:   number;
-}
 
 // true si las escalas son coherentes: desde 2 unidades, sin cantidades repetidas
 // y con precio estrictamente menor que el anterior (incluido basePrice)

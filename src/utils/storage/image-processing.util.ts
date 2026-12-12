@@ -1,13 +1,7 @@
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import sharp from 'sharp';
-
-export interface ProcessedImage
-{
-    buffer: Buffer;
-    width:  number;
-    height: number;
-}
+import type {ProcessedImage} from '../../interfaces/StoredImage.js';
 
 const MAX_SIZE = 2000;
 

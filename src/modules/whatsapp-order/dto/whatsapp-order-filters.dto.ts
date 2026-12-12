@@ -1,7 +1,7 @@
 import {ApiProperty} from '@nestjs/swagger';
 import {Type} from 'class-transformer';
 import {IsEnum, IsInt, IsOptional, Max, Min} from 'class-validator';
-import {WhatsAppOrderStatus} from '../../../../generated/prisma/client.js';
+import {WhatsAppOrderStatus} from '../entities/whatsapp-order.entity.js';
 
 export class WhatsAppOrderFiltersDto
 {

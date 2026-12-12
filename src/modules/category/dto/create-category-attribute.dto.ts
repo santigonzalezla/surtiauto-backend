@@ -1,8 +1,8 @@
 import {ApiProperty} from '@nestjs/swagger';
 import {ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength} from 'class-validator';
 import {Transform} from 'class-transformer';
-import {AttributeType} from '../../../../generated/prisma/client.js';
 import {PlainText, stripHtml, trimText} from '../../../common/security/sanitize.util.js';
+import {AttributeType} from '../entities/category-attribute.entity.js';
 
 const sanitizeOptions = ({value}: {value: unknown}) =>
     (Array.isArray(value) ? [...new Set(value.map(option => stripHtml(trimText(option))).filter(Boolean))] : value);

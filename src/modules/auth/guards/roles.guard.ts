@@ -1,10 +1,10 @@
 import {CanActivate, ExecutionContext, Injectable} from '@nestjs/common';
 import {Reflector} from '@nestjs/core';
-import {UserRole} from '../../../../generated/prisma/client.js';
 import {ROLES_KEY} from '../decorators/roles.decorator.js';
 import type {LoggedUser} from '../../../interfaces/LoggedUser.js';
 import {BusinessException} from '../../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../../common/exceptions/error-codes.js';
+import {UserRole} from '../../user/entities/user.entity.js';
 
 // Índice mayor = más permisos. Un ADMIN pasa cualquier @Roles(EDITOR).
 const ROLE_HIERARCHY: UserRole[] = [UserRole.EDITOR, UserRole.ADMIN];

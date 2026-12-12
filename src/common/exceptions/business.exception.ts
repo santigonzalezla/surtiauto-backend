@@ -1,14 +1,7 @@
 import {HttpException} from '@nestjs/common';
-import {ERROR_CATALOG, ErrorCode, type ErrorDefinition} from './error-codes.js';
+import {ERROR_CATALOG, ErrorCode} from './error-codes.js';
 import {fillPlaceholders} from '../utils/fill-placeholders.util.js';
-
-export interface FieldError
-{
-    field:    string;
-    messages: string[];
-}
-
-export type ErrorParams = Record<string, string | number>;
+import type {ErrorDefinition, ErrorParams, FieldError} from '../../interfaces/ApiError.js';
 
 // Excepción de negocio: siempre lleva un código del catálogo.
 // Uso: throw new BusinessException(ErrorCode.STOCK_001, {available: product.stock});

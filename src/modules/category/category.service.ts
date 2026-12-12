@@ -1,5 +1,4 @@
 import {HttpException, Injectable, Logger} from '@nestjs/common';
-import type {Category} from '../../../generated/prisma/client.js';
 import {PrismaService} from '../prisma/prisma.service.js';
 import {AuditLogService} from '../audit-log/audit-log.service.js';
 import {RevalidationService} from '../../utils/revalidation/revalidation.service.js';
@@ -9,8 +8,7 @@ import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import {isPrismaKnownError} from '../../common/utils/prisma-error.util.js';
 import {CreateCategoryDto} from './dto/create-category.dto.js';
 import {UpdateCategoryDto} from './dto/update-category.dto.js';
-
-export type CategoryWithCount = Category & {productCount: number};
+import type {CategoryEntity, CategoryWithCountEntity} from './entities/category.entity.js';
 
 @Injectable()
 export class CategoryService
@@ -26,7 +24,7 @@ export class CategoryService
     // ─── TIENDA ──────────────────────────────────────────────────────────────────
 
     // Solo categorías activas, con el conteo de productos publicados (el menú oculta las vacías)
-    async findPublic(): Promise<CategoryWithCount[]>
+    async findPublic(): Promise<CategoryWithCountEntity[]>
     {
         try
         {
@@ -44,7 +42,7 @@ export class CategoryService
         }
     }
 
-    async findBySlug(slug: string): Promise<Category>
+    async findBySlug(slug: string): Promise<CategoryEntity>
     {
         try
         {
@@ -62,7 +60,7 @@ export class CategoryService
 
     // ─── PANEL ───────────────────────────────────────────────────────────────────
 
-    async findAll(): Promise<CategoryWithCount[]>
+    async findAll(): Promise<CategoryWithCountEntity[]>
     {
         try
         {
@@ -80,7 +78,7 @@ export class CategoryService
         }
     }
 
-    async create(dto: CreateCategoryDto, actorUserId: string): Promise<Category>
+    async create(dto: CreateCategoryDto, actorUserId: string): Promise<CategoryEntity>
     {
         try
         {
@@ -101,7 +99,7 @@ export class CategoryService
     }
 
     // El slug de la categoría no cambia al renombrar: cambiarlo rompería URLs ya indexadas
-    async update(categoryId: string, dto: UpdateCategoryDto, actorUserId: string): Promise<Category>
+    async update(categoryId: string, dto: UpdateCategoryDto, actorUserId: string): Promise<CategoryEntity>
     {
         try
         {
@@ -129,7 +127,7 @@ export class CategoryService
             await this.findActiveCategory(categoryId);
 
             const liveProductCount = await this.prisma.product.count({where: {categoryId, deletedAt: null}});
-            if (liveProductCount > 0) throw new BusinessException(ErrorCode.DATA_003);
+            if (liveProductCount > 0) throw new BusinessException(ErrorCode.CAT_002, {count: liveProductCount});
 
             await this.prisma.category.update({where: {id: categoryId}, data: {deletedAt: new Date(), isActive: false}});
 

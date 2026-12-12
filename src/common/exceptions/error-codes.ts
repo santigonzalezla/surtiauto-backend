@@ -1,4 +1,5 @@
 import {HttpStatus} from '@nestjs/common';
+import type {ErrorDefinition} from '../../interfaces/ApiError.js';
 
 // ─── CATÁLOGO DE CÓDIGOS DE ERROR ──────────────────────────────────────────────
 // Único lugar donde vive el texto que ve el cliente. Los códigos nunca se reutilizan
@@ -15,6 +16,7 @@ export enum ErrorCode
     PROD_003  = 'PROD_003',
     TIER_001  = 'TIER_001',
     CAT_001   = 'CAT_001',
+    CAT_002   = 'CAT_002',
     ATTR_001  = 'ATTR_001',
     ATTR_002  = 'ATTR_002',
     ATTR_003  = 'ATTR_003',
@@ -41,13 +43,6 @@ export enum ErrorCode
     SRV_002   = 'SRV_002',
 }
 
-export interface ErrorDefinition
-{
-    code:       ErrorCode;
-    httpStatus: HttpStatus;
-    message:    string;   // admite {placeholders} que se llenan con los params de BusinessException
-}
-
 export const ERROR_CATALOG: Record<ErrorCode, ErrorDefinition> = {
     STOCK_001: {code: ErrorCode.STOCK_001, httpStatus: HttpStatus.CONFLICT,              message: 'No hay unidades suficientes de este producto. Quedan {available}.'},
     STOCK_002: {code: ErrorCode.STOCK_002, httpStatus: HttpStatus.CONFLICT,              message: 'Este producto está agotado. Escríbenos por WhatsApp y te avisamos.'},
@@ -58,6 +53,7 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorDefinition> = {
     PROD_003:  {code: ErrorCode.PROD_003,  httpStatus: HttpStatus.BAD_REQUEST,           message: 'El precio antes del descuento debe ser mayor que el precio actual.'},
     TIER_001:  {code: ErrorCode.TIER_001,  httpStatus: HttpStatus.BAD_REQUEST,           message: 'Las escalas de precio empiezan desde 2 unidades, no repiten cantidades y bajan de precio al subir la cantidad.'},
     CAT_001:   {code: ErrorCode.CAT_001,   httpStatus: HttpStatus.NOT_FOUND,             message: 'No encontramos esta categoría.'},
+    CAT_002:   {code: ErrorCode.CAT_002,   httpStatus: HttpStatus.CONFLICT,              message: 'Esta categoría tiene {count} productos. Muévelos a otra categoría o envíalos a la papelera antes de borrarla.'},
     ATTR_001:  {code: ErrorCode.ATTR_001,  httpStatus: HttpStatus.BAD_REQUEST,           message: 'El atributo no pertenece a la categoría de este producto.'},
     ATTR_002:  {code: ErrorCode.ATTR_002,  httpStatus: HttpStatus.BAD_REQUEST,           message: 'El valor de "{attribute}" no es válido.'},
     ATTR_003:  {code: ErrorCode.ATTR_003,  httpStatus: HttpStatus.BAD_REQUEST,           message: 'Para publicar, completa el atributo "{attribute}".'},

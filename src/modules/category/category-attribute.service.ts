@@ -1,5 +1,4 @@
 import {HttpException, Injectable, Logger} from '@nestjs/common';
-import {AttributeType, ProductStatus, type CategoryAttribute} from '../../../generated/prisma/client.js';
 import {PrismaService} from '../prisma/prisma.service.js';
 import {AuditLogService} from '../audit-log/audit-log.service.js';
 import {RevalidationService} from '../../utils/revalidation/revalidation.service.js';
@@ -9,15 +8,9 @@ import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import {isPrismaKnownError} from '../../common/utils/prisma-error.util.js';
 import {CreateCategoryAttributeDto} from './dto/create-category-attribute.dto.js';
 import {UpdateCategoryAttributeDto} from './dto/update-category-attribute.dto.js';
-
-export interface CategoryFilter
-{
-    key:    string;
-    name:   string;
-    type:   AttributeType;
-    unit:   string | null;
-    values: string[];
-}
+import {ProductStatus} from '../product/entities/product.entity.js';
+import {AttributeType, type CategoryAttributeEntity} from './entities/category-attribute.entity.js';
+import type {CategoryFilter} from '../../interfaces/AttributeValue.js';
 
 // Atributos propios de cada categoría (ej. Llantas → ancho, perfil, rin).
 // Los productos de la categoría los heredan; el valor de cada uno vive en ProductAttributeValue.
@@ -32,7 +25,7 @@ export class CategoryAttributeService
         private readonly revalidationService: RevalidationService,
     ) {}
 
-    async findByCategory(categoryId: string): Promise<CategoryAttribute[]>
+    async findByCategory(categoryId: string): Promise<CategoryAttributeEntity[]>
     {
         try
         {
@@ -81,7 +74,7 @@ export class CategoryAttributeService
         }
     }
 
-    async create(categoryId: string, dto: CreateCategoryAttributeDto, actorUserId: string): Promise<CategoryAttribute>
+    async create(categoryId: string, dto: CreateCategoryAttributeDto, actorUserId: string): Promise<CategoryAttributeEntity>
     {
         try
         {
@@ -92,7 +85,7 @@ export class CategoryAttributeService
                 data: {...dto, categoryId, key: slugify(dto.name), options: dto.type === AttributeType.SELECT ? dto.options : []},
             });
 
-            await this.auditLogService.record(actorUserId, 'category-attribute.create', 'CategoryAttribute', categoryAttribute.id, {categoryId});
+            await this.auditLogService.record(actorUserId, 'category-attribute.create', 'CategoryAttributeEntity', categoryAttribute.id, {categoryId});
             this.logger.log(`create → success id=${categoryAttribute.id} categoryId=${categoryId}`);
             return categoryAttribute;
         }
@@ -106,7 +99,7 @@ export class CategoryAttributeService
     }
 
     // La key no cambia al renombrar: los filtros ya compartidos en URLs siguen funcionando
-    async update(categoryId: string, attributeId: string, dto: UpdateCategoryAttributeDto, actorUserId: string): Promise<CategoryAttribute>
+    async update(categoryId: string, attributeId: string, dto: UpdateCategoryAttributeDto, actorUserId: string): Promise<CategoryAttributeEntity>
     {
         try
         {
@@ -115,7 +108,7 @@ export class CategoryAttributeService
 
             const categoryAttribute = await this.prisma.categoryAttribute.update({where: {id: attributeId}, data: dto});
 
-            await this.auditLogService.record(actorUserId, 'category-attribute.update', 'CategoryAttribute', attributeId, {fields: Object.keys(dto)});
+            await this.auditLogService.record(actorUserId, 'category-attribute.update', 'CategoryAttributeEntity', attributeId, {fields: Object.keys(dto)});
             this.revalidationService.revalidate(['products']);
             this.logger.log(`update → success id=${attributeId}`);
             return categoryAttribute;
@@ -136,7 +129,7 @@ export class CategoryAttributeService
             await this.findAttribute(categoryId, attributeId);
             await this.prisma.categoryAttribute.delete({where: {id: attributeId}});
 
-            await this.auditLogService.record(actorUserId, 'category-attribute.remove', 'CategoryAttribute', attributeId, {categoryId});
+            await this.auditLogService.record(actorUserId, 'category-attribute.remove', 'CategoryAttributeEntity', attributeId, {categoryId});
             this.revalidationService.revalidate(['products']);
             this.logger.log(`remove → success id=${attributeId}`);
             return {message: 'Atributo eliminado correctamente.'};
@@ -157,7 +150,7 @@ export class CategoryAttributeService
         if (!category) throw new BusinessException(ErrorCode.CAT_001);
     }
 
-    private async findAttribute(categoryId: string, attributeId: string): Promise<CategoryAttribute>
+    private async findAttribute(categoryId: string, attributeId: string): Promise<CategoryAttributeEntity>
     {
         const categoryAttribute = await this.prisma.categoryAttribute.findFirst({where: {id: attributeId, categoryId}});
         if (!categoryAttribute) throw new BusinessException(ErrorCode.ATTR_004);

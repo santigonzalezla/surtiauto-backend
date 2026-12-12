@@ -1,5 +1,5 @@
 import {SetMetadata} from '@nestjs/common';
-import type {UserRole} from '../../../../generated/prisma/client.js';
+import type {UserRole} from '../../user/entities/user.entity.js';
 
 // Rol mínimo requerido. La jerarquía es ADMIN > EDITOR > CUSTOMER.
 export const ROLES_KEY = 'roles';

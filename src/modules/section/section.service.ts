@@ -1,5 +1,4 @@
 import {HttpException, Injectable, Logger} from '@nestjs/common';
-import {Prisma, ProductStatus, type Section} from '../../../generated/prisma/client.js';
 import {PrismaService} from '../prisma/prisma.service.js';
 import {AuditLogService} from '../audit-log/audit-log.service.js';
 import {RevalidationService} from '../../utils/revalidation/revalidation.service.js';
@@ -7,11 +6,11 @@ import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import {stripHtml, trimText} from '../../common/security/sanitize.util.js';
 import {PRODUCT_CARD_INCLUDE, toProductCard} from '../product/product.mapper.js';
-import type {ProductCardEntity} from '../product/entities/product.entity.js';
+import {ProductStatus} from '../product/entities/product.entity.js';
 import {CreateSectionDto} from './dto/create-section.dto.js';
 import {UpdateSectionDto} from './dto/update-section.dto.js';
-
-export type SectionWithProducts = Omit<Section, 'deletedAt'> & {products: ProductCardEntity[]};
+import type {SectionEntity, SectionWithProductsEntity} from './entities/section.entity.js';
+import type {InputJsonValue} from '../prisma/prisma.types.js';
 
 const sectionProductsInclude = (onlyPublished: boolean) => ({
     products: {
@@ -34,7 +33,7 @@ export class SectionService
     ) {}
 
     // Activas y dentro de su ventana de fechas; las que quedan sin productos publicados no se muestran
-    async findPublic(): Promise<SectionWithProducts[]>
+    async findPublic(): Promise<SectionWithProductsEntity[]>
     {
         try
         {
@@ -60,7 +59,7 @@ export class SectionService
         }
     }
 
-    async findAll(): Promise<SectionWithProducts[]>
+    async findAll(): Promise<SectionWithProductsEntity[]>
     {
         try
         {
@@ -74,7 +73,7 @@ export class SectionService
         }
     }
 
-    async create(dto: CreateSectionDto, actorUserId: string): Promise<SectionWithProducts>
+    async create(dto: CreateSectionDto, actorUserId: string): Promise<SectionWithProductsEntity>
     {
         try
         {
@@ -102,7 +101,7 @@ export class SectionService
         }
     }
 
-    async update(sectionId: string, dto: UpdateSectionDto, actorUserId: string): Promise<SectionWithProducts>
+    async update(sectionId: string, dto: UpdateSectionDto, actorUserId: string): Promise<SectionWithProductsEntity>
     {
         try
         {
@@ -154,7 +153,7 @@ export class SectionService
 
     // ─── HELPERS ─────────────────────────────────────────────────────────────────
 
-    private async findOneOrFail(sectionId: string): Promise<SectionWithProducts>
+    private async findOneOrFail(sectionId: string): Promise<SectionWithProductsEntity>
     {
         const section = await this.prisma.section.findFirst({where: {id: sectionId, deletedAt: null}, include: sectionProductsInclude(false)});
         if (!section) throw new BusinessException(ErrorCode.SECT_001);
@@ -168,7 +167,7 @@ export class SectionService
     }
 
     // Solo textos planos, números y booleanos de primer nivel
-    private sanitizeSettings(settings: Record<string, unknown> | undefined): Prisma.InputJsonValue | undefined
+    private sanitizeSettings(settings: Record<string, unknown> | undefined): InputJsonValue | undefined
     {
         if (!settings) return undefined;
 
@@ -177,12 +176,12 @@ export class SectionService
             .filter(([, settingValue]) => ['string', 'number', 'boolean'].includes(typeof settingValue))
             .map(([settingKey, settingValue]) => [settingKey, typeof settingValue === 'string' ? stripHtml(trimText(settingValue)) : settingValue]);
 
-        return Object.fromEntries(safeEntries) as Prisma.InputJsonValue;
+        return Object.fromEntries(safeEntries) as InputJsonValue;
     }
 
-    private toSectionWithProducts(section: Section & {products: {product: Parameters<typeof toProductCard>[0]}[]}): SectionWithProducts
+    private toSectionWithProducts(section: SectionEntity & {products: {product: Parameters<typeof toProductCard>[0]}[]}): SectionWithProductsEntity
     {
-        const {deletedAt: _deletedAt, products: sectionProducts, ...sectionData} = section;
+        const {products: sectionProducts, ...sectionData} = section;
         return {...sectionData, products: sectionProducts.map(sectionProduct => toProductCard(sectionProduct.product))};
     }
 }

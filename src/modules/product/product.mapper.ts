@@ -1,5 +1,5 @@
-import type {Prisma} from '../../../generated/prisma/client.js';
 import type {ProductAttributeEntity, ProductCardEntity, ProductDetailEntity, ProductImageEntity} from './entities/product.entity.js';
+import type {DecimalValue, ProductInclude, ProductPayload} from '../prisma/prisma.types.js';
 
 // ─── INCLUDES ──────────────────────────────────────────────────────────────────
 
@@ -9,7 +9,7 @@ export const PRODUCT_CARD_INCLUDE = {
     category:   {select: {slug: true, name: true}},
     priceTiers: {select: {minQuantity: true, unitPrice: true}, orderBy: {minQuantity: 'asc'}},
     images:     {select: IMAGE_SELECT, orderBy: {sortOrder: 'asc'}, take: 1},
-} satisfies Prisma.ProductInclude;
+} satisfies ProductInclude;
 
 export const PRODUCT_DETAIL_INCLUDE = {
     priceTiers: {select: {minQuantity: true, unitPrice: true}, orderBy: {minQuantity: 'asc'}},
@@ -17,14 +17,14 @@ export const PRODUCT_DETAIL_INCLUDE = {
     attributeValues: {select: {categoryAttributeId: true, value: true}},
     category:   {select: {slug: true, name: true, attributes: {orderBy: [{sortOrder: 'asc'}, {name: 'asc'}]}}},
     fitments:   {select: {make: true, model: true, yearFrom: true, yearTo: true, engine: true, position: true}, orderBy: [{make: 'asc'}, {model: 'asc'}, {yearFrom: 'asc'}]},
-} satisfies Prisma.ProductInclude;
+} satisfies ProductInclude;
 
-type ProductCardRecord   = Prisma.ProductGetPayload<{include: typeof PRODUCT_CARD_INCLUDE}>;
-type ProductDetailRecord = Prisma.ProductGetPayload<{include: typeof PRODUCT_DETAIL_INCLUDE}>;
+type ProductCardRecord   = ProductPayload<typeof PRODUCT_CARD_INCLUDE>;
+type ProductDetailRecord = ProductPayload<typeof PRODUCT_DETAIL_INCLUDE>;
 
 // ─── MAPPERS ───────────────────────────────────────────────────────────────────
 
-const toNullableNumber = (decimalValue: Prisma.Decimal | null): number | null =>
+const toNullableNumber = (decimalValue: DecimalValue | null): number | null =>
     (decimalValue === null ? null : Number(decimalValue));
 
 const toPriceTiers = (product: ProductCardRecord | ProductDetailRecord) =>

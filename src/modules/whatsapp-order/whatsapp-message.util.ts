@@ -1,14 +1,6 @@
+import type {OrderMessageLine} from '../../interfaces/OrderQuote.js';
 // ─── MENSAJE DE WHATSAPP ───────────────────────────────────────────────────────
 // Lo arma el backend con los precios que él mismo calculó: el cliente no puede alterar el total.
-
-export interface OrderMessageLine
-{
-    productName: string;
-    sku:         string;
-    quantity:    number;
-    unitPrice:   number;
-    lineTotal:   number;
-}
 
 const copFormatter = new Intl.NumberFormat('es-CO', {style: 'currency', currency: 'COP', maximumFractionDigits: 0});
 

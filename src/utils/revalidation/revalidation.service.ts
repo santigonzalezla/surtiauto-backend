@@ -1,8 +1,6 @@
 import {Injectable, Logger} from '@nestjs/common';
 import {environmentVariables} from '../../config/index.js';
-
-// Deben coincidir con los tags de fetch del frontend (skill frontend-seo)
-export type CacheTag = 'products' | 'categories' | 'sections' | 'settings';
+import type {CacheTag} from '../../interfaces/CacheTag.js';
 
 // Avisa al frontend (Next.js) que invalide su caché después de un cambio en el catálogo.
 // Nunca hace fallar la operación: si el frontend no responde, solo se registra.

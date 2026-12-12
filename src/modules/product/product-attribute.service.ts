@@ -1,12 +1,10 @@
 import {Injectable} from '@nestjs/common';
-import {Prisma} from '../../../generated/prisma/client.js';
 import {PrismaService} from '../prisma/prisma.service.js';
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import {normalizeAttributeValue} from '../category/attribute-value.util.js';
 import type {AttributeValueInputDto} from './dto/product-relations.dto.js';
-
-type TransactionClient = Prisma.TransactionClient;
+import type {TransactionClient} from '../prisma/prisma.types.js';
 
 // Valida y guarda los valores de los atributos de categoría de un producto.
 @Injectable()

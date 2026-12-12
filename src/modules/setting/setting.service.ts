@@ -1,11 +1,13 @@
 import {HttpException, Injectable, Logger} from '@nestjs/common';
-import {Prisma} from '../../../generated/prisma/client.js';
 import {PrismaService} from '../prisma/prisma.service.js';
 import {AuditLogService} from '../audit-log/audit-log.service.js';
 import {RevalidationService} from '../../utils/revalidation/revalidation.service.js';
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import {SETTING_KEYS, type SettingKey} from './setting-keys.js';
+import type {InputJsonValue} from '../prisma/prisma.types.js';
+import type {SettingEntity} from './entities/setting.entity.js';
+import type {PublicSettings} from '../../interfaces/PublicSettings.js';
 
 @Injectable()
 export class SettingService
@@ -19,7 +21,7 @@ export class SettingService
     ) {}
 
     // Devuelve {storeInfo: {...}, socialLinks: {...}}; las claves sin guardar no aparecen
-    async findAll(): Promise<Partial<Record<SettingKey, Prisma.JsonValue>>>
+    async findAll(): Promise<PublicSettings>
     {
         try
         {
@@ -33,13 +35,13 @@ export class SettingService
         }
     }
 
-    async update(key: string, value: Record<string, unknown>, actorUserId: string): Promise<{key: string; value: Prisma.JsonValue}>
+    async update(key: string, value: Record<string, unknown>, actorUserId: string): Promise<Pick<SettingEntity, 'key' | 'value'>>
     {
         try
         {
             if (!this.isSettingKey(key)) throw new BusinessException(ErrorCode.DATA_001);
 
-            const jsonValue = value as Prisma.InputJsonValue;
+            const jsonValue = value as InputJsonValue;
             const setting   = await this.prisma.setting.upsert({
                 where:  {key},
                 create: {key, value: jsonValue},

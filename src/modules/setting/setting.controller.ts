@@ -1,6 +1,5 @@
 import {Body, Controller, Get, Param, Patch} from '@nestjs/common';
 import {ApiOperation, ApiTags} from '@nestjs/swagger';
-import {UserRole} from '../../../generated/prisma/client.js';
 import {Public} from '../auth/decorators/public.decorator.js';
 import {Roles} from '../auth/decorators/roles.decorator.js';
 import {CurrentUser} from '../auth/decorators/current-user.decorator.js';
@@ -8,6 +7,7 @@ import {ApiErrorCodes} from '../../common/docs/api-error-codes.decorator.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import {SettingService} from './setting.service.js';
 import {UpdateSettingDto} from './dto/update-setting.dto.js';
+import {UserRole} from '../user/entities/user.entity.js';
 
 @ApiTags('Setting')
 @Controller('setting')

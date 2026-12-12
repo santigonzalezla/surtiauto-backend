@@ -1,31 +1,11 @@
 import {Injectable} from '@nestjs/common';
-import {ProductStatus} from '../../../generated/prisma/client.js';
 import {PrismaService} from '../prisma/prisma.service.js';
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
-import {findNextPriceTier, resolveUnitPrice, type PriceTierInput} from '../product/price-tier.util.js';
+import {findNextPriceTier, resolveUnitPrice} from '../product/price-tier.util.js';
 import type {OrderItemDto} from './dto/order-item.dto.js';
-
-export interface QuotedLine
-{
-    productId:   string;
-    productName: string;
-    sku:         string;
-    slug:        string;
-    quantity:    number;
-    unitPrice:   number;
-    lineTotal:   number;
-    stock:       number;
-    // "Lleva N más y paga X c/u": el carrito lo muestra para empujar la siguiente escala
-    nextTier:    PriceTierInput | null;
-}
-
-export interface OrderQuote
-{
-    lines:     QuotedLine[];
-    total:     number;
-    itemCount: number;
-}
+import {ProductStatus} from '../product/entities/product.entity.js';
+import type {OrderQuote} from '../../interfaces/OrderQuote.js';
 
 // Calcula el carrito con las escalas vigentes. El precio que manda el frontend nunca se usa.
 @Injectable()

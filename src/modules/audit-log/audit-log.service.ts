@@ -1,6 +1,6 @@
 import {Injectable, Logger} from '@nestjs/common';
-import {Prisma} from '../../../generated/prisma/client.js';
 import {PrismaService} from '../prisma/prisma.service.js';
+import type {InputJsonValue} from '../prisma/prisma.types.js';
 
 // Registro de las acciones del panel (quién cambió qué). Se archiva en R2 a los 14 días.
 // Nunca hace fallar la operación principal: si el registro falla, solo queda en el log.
@@ -11,7 +11,7 @@ export class AuditLogService
 
     constructor(private readonly prisma: PrismaService) {}
 
-    async record(userId: string, action: string, entityName: string, entityId?: string, metadata?: Prisma.InputJsonValue): Promise<void>
+    async record(userId: string, action: string, entityName: string, entityId?: string, metadata?: InputJsonValue): Promise<void>
     {
         try
         {

@@ -1,13 +1,6 @@
 import {Injectable, Logger} from '@nestjs/common';
 import {environmentVariables} from '../../config/index.js';
-
-export interface PurchaseEvent
-{
-    clientId:      string;
-    transactionId: string;
-    value:         number;
-    items:         {itemId: string; itemName: string; price: number; quantity: number}[];
-}
+import type {PurchaseEvent} from '../../interfaces/PurchaseEvent.js';
 
 const MEASUREMENT_PROTOCOL_URL = 'https://www.google-analytics.com/mp/collect';
 

@@ -1,5 +1,4 @@
 import {HttpException, Injectable, Logger} from '@nestjs/common';
-import {WhatsAppOrderStatus} from '../../../generated/prisma/client.js';
 import {PrismaService} from '../prisma/prisma.service.js';
 import {AuditLogService} from '../audit-log/audit-log.service.js';
 import {RevalidationService} from '../../utils/revalidation/revalidation.service.js';
@@ -8,17 +7,12 @@ import {environmentVariables} from '../../config/index.js';
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import type {Paginated} from '../../interfaces/Paginated.js';
-import {OrderPricingService, type OrderQuote} from './order-pricing.service.js';
+import {OrderPricingService} from './order-pricing.service.js';
 import {buildOrderMessage, buildWhatsAppUrl} from './whatsapp-message.util.js';
 import {CreateWhatsAppOrderDto} from './dto/create-whatsapp-order.dto.js';
 import {WhatsAppOrderFiltersDto} from './dto/whatsapp-order-filters.dto.js';
-
-export interface CreatedOrder
-{
-    orderNumber: number;
-    total:       number;
-    whatsappUrl: string;
-}
+import {WhatsAppOrderStatus, type WhatsAppOrderSummaryEntity} from './entities/whatsapp-order.entity.js';
+import type {CreatedOrder, OrderQuote} from '../../interfaces/OrderQuote.js';
 
 const ORDER_LIST_INCLUDE = {items: {select: {productId: true, productName: true, sku: true, quantity: true, unitPrice: true, lineTotal: true}}} as const;
 
@@ -94,7 +88,7 @@ export class WhatsAppOrderService
 
     // ─── PANEL ───────────────────────────────────────────────────────────────────
 
-    async findAll(filters: WhatsAppOrderFiltersDto): Promise<Paginated<unknown>>
+    async findAll(filters: WhatsAppOrderFiltersDto): Promise<Paginated<WhatsAppOrderSummaryEntity>>
     {
         try
         {

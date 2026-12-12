@@ -11,5 +11,24 @@ services:
     volumes:
       - surtiauto-postgres:/var/lib/postgresql/data
 
+  # Base desechable de la suite e2e: vive en memoria (tmpfs) y se recrea en cada corrida.
+  # Uso: pnpm test:e2e:db (la levanta y espera a que esté lista)
+  postgres-test:
+    image: postgres:17-alpine
+    profiles: [test]
+    environment:
+      POSTGRES_USER: surtiauto
+      POSTGRES_PASSWORD: surtiauto
+      POSTGRES_DB: surtiauto_test
+    ports:
+      - "5434:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U surtiauto -d surtiauto_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
 volumes:
   surtiauto-postgres:

@@ -1,11 +1,11 @@
 import {Injectable, Logger} from '@nestjs/common';
-import {Prisma} from '../../../generated/prisma/client.js';
 import {PrismaService} from '../prisma/prisma.service.js';
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
-import type {ProductCardEntity} from '../product/entities/product.entity.js';
 import {PRODUCT_CARD_INCLUDE, toProductCard} from '../product/product.mapper.js';
 import {escapeLikePattern, normalizeSearchTerm} from './search-term.util.js';
+import {sql} from '../prisma/prisma.types.js';
+import type {SearchResult} from '../../interfaces/SearchResult.js';
 
 const DEFAULT_RESULT_LIMIT      = 24;
 // word_similarity compara el término contra la mejor palabra del texto: "bosh" → "bosch" da 0,6
@@ -20,7 +20,7 @@ export class SearchService
 
     constructor(private readonly prisma: PrismaService) {}
 
-    async search(searchTerm: string, limit = DEFAULT_RESULT_LIMIT): Promise<{data: ProductCardEntity[]; total: number}>
+    async search(searchTerm: string, limit = DEFAULT_RESULT_LIMIT): Promise<SearchResult>
     {
         try
         {
@@ -46,7 +46,7 @@ export class SearchService
     {
         const containsPattern = `%${escapeLikePattern(normalizedTerm)}%`;
 
-        const matchingRows = await this.prisma.$queryRaw<{id: string}[]>(Prisma.sql`
+        const matchingRows = await this.prisma.$queryRaw<{id: string}[]>(sql`
             SELECT product."UID_PRODUCT" AS id
             FROM "PRODUCT" product
             JOIN "CATEGORY" category ON category."UID_CATEGORY" = product."UID_CATEGORY"

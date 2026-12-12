@@ -1,5 +1,5 @@
-import {AttributeType} from '../../../generated/prisma/client.js';
 import {normalizeAttributeValue, parseAttributeFilters} from './attribute-value.util.js';
+import {AttributeType} from './entities/category-attribute.entity.js';
 
 const widthAttribute = {name: 'Ancho', type: AttributeType.NUMBER, options: []};
 const typeAttribute  = {name: 'Tipo', type: AttributeType.SELECT, options: ['Radial', 'Convencional']};

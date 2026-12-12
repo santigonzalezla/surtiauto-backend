@@ -1,4 +1,4 @@
-import type {UserRole} from '../../generated/prisma/client.js';
+import type {UserRole} from '../modules/user/entities/user.entity.js';
 
 // Usuario autenticado tal como llega a los controladores (@CurrentUser)
 export type LoggedUser = {
