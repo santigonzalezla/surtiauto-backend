@@ -74,8 +74,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
+      # Sin cache: audit solo lee el lockfile y no instala nada (guardar una caché inexistente falla)
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
       - run: pnpm audit --audit-level=high

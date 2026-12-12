@@ -82,7 +82,17 @@ export class CategoryAttributeService
             this.assertOptionsMatchType(dto.type, dto.options);
 
             const categoryAttribute = await this.prisma.categoryAttribute.create({
-                data: {...dto, categoryId, key: slugify(dto.name), options: dto.type === AttributeType.SELECT ? dto.options : []},
+                data: {
+                    categoryId,
+                    name:         dto.name,
+                    key:          slugify(dto.name),
+                    type:         dto.type,
+                    unit:         dto.unit,
+                    options:      dto.type === AttributeType.SELECT ? dto.options : [],
+                    isRequired:   dto.isRequired,
+                    isFilterable: dto.isFilterable,
+                    sortOrder:    dto.sortOrder,
+                },
             });
 
             await this.auditLogService.record(actorUserId, 'category-attribute.create', 'CategoryAttributeEntity', categoryAttribute.id, {categoryId});

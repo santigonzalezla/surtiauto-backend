@@ -76,6 +76,7 @@ const environmentSchema = Joi.object({
 })
     // En producción la documentación exige credenciales: sin ellas no arranca
     .when(Joi.object({NODE_ENV: Joi.valid('production'), DOCS_ENABLED: Joi.valid(true)}).unknown(), {
+        // oxlint-disable-next-line unicorn/no-thenable -- es la opción `then` de Joi.when, no una promesa
         then: Joi.object({DOCS_USER: Joi.string().min(3).required(), DOCS_PASSWORD: Joi.string().min(16).required()}),
     })
     .unknown();

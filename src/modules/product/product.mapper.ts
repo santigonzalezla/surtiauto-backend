@@ -62,8 +62,8 @@ const toProductAttributes = (product: ProductDetailRecord): ProductAttributeEnti
     }));
 };
 
-export const toProductDetail = (product: ProductDetailRecord): ProductDetailEntity => ({
-    ...toProductCard(product),
+// La ficha es la tarjeta más el detalle (los objetos son planos: Object.assign no pierde nada)
+export const toProductDetail = (product: ProductDetailRecord): ProductDetailEntity => Object.assign(toProductCard(product), {
     status:           product.status,
     reference:        product.reference,
     gtin:             product.gtin,

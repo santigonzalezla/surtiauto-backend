@@ -82,7 +82,17 @@ export class CategoryService
     {
         try
         {
-            const category = await this.prisma.category.create({data: {...dto, slug: slugify(dto.name)}});
+            const category = await this.prisma.category.create({
+                data: {
+                    name:        dto.name,
+                    slug:        slugify(dto.name),
+                    description: dto.description,
+                    introText:   dto.introText,
+                    imageUrl:    dto.imageUrl,
+                    sortOrder:   dto.sortOrder,
+                    isActive:    dto.isActive,
+                },
+            });
 
             await this.auditLogService.record(actorUserId, 'category.create', 'Category', category.id);
             this.revalidationService.revalidate(['categories']);

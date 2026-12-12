@@ -183,7 +183,7 @@ export class ProductQueryService
                 this.prisma.product.count({where}),
             ]);
 
-            return {data: products.map(product => ({...toProductCard(product), status: product.status})), total, page, limit};
+            return {data: products.map(product => Object.assign(toProductCard(product), {status: product.status})), total, page, limit};
         }
         catch (error)
         {

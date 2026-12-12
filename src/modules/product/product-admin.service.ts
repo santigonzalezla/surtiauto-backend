@@ -220,7 +220,7 @@ export class ProductAdminService
     private async replacePriceTiers(transaction: TransactionClient, productId: string, priceTiers: PriceTierInputDto[]): Promise<void>
     {
         await transaction.priceTier.deleteMany({where: {productId}});
-        if (priceTiers.length > 0) await transaction.priceTier.createMany({data: priceTiers.map(priceTier => ({...priceTier, productId}))});
+        if (priceTiers.length > 0) await transaction.priceTier.createMany({data: priceTiers.map(priceTier => ({productId, minQuantity: priceTier.minQuantity, unitPrice: priceTier.unitPrice}))});
     }
 
     private async replaceFitments(transaction: TransactionClient, productId: string, fitments: FitmentInputDto[]): Promise<void>
@@ -230,7 +230,15 @@ export class ProductAdminService
             throw new BusinessException(ErrorCode.VAL_001, {}, [{field: 'fitments', messages: [`${invalidFitment.make} ${invalidFitment.model}: el año final es menor que el inicial`]}]);
 
         await transaction.fitment.deleteMany({where: {productId}});
-        if (fitments.length > 0) await transaction.fitment.createMany({data: fitments.map(fitment => ({...fitment, productId}))});
+        if (fitments.length > 0) await transaction.fitment.createMany({data: fitments.map(fitment => ({
+            productId,
+            make:     fitment.make,
+            model:    fitment.model,
+            yearFrom: fitment.yearFrom,
+            yearTo:   fitment.yearTo,
+            engine:   fitment.engine,
+            position: fitment.position,
+        }))});
     }
 
     private toFaqsJson(faqs: {question: string; answer: string}[] | undefined): InputJsonValue | undefined
