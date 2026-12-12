@@ -30,14 +30,17 @@ describe('búsqueda', () =>
     it('una búsqueda sin resultados queda registrada y aparece en el dashboard', async () =>
     {
         const missingTerm = `zzrepuesto${uniqueSuffix().toLowerCase()}`;
-        const response    = await search(missingTerm);
+        const responses   = [await search(missingTerm), await search(missingTerm), await search(missingTerm)];
 
-        expect(response.body).toEqual({data: [], total: 0});
-        expect(await testApp.prisma.searchLog.count({where: {normalizedTerm: missingTerm, resultCount: 0}})).toBe(1);
+        expect(responses[0].body).toEqual({data: [], total: 0});
+        // El registro se guarda sin bloquear la respuesta (fire-and-forget): se espera a que aparezca
+        await vi.waitFor(async () =>
+            expect(await testApp.prisma.searchLog.count({where: {normalizedTerm: missingTerm, resultCount: 0}})).toBe(3));
 
+        // 3 búsquedas lo ponen por encima de los términos de corridas anteriores (1 c/u) en el top 10 del dashboard
         const editorToken = await loginAs(testApp, 'editor');
         const dashboard   = await testApp.api().get('/api/dashboard/summary').set('Authorization', bearer(editorToken));
-        expect(dashboard.body.topMissingSearches).toEqual(expect.arrayContaining([{term: missingTerm, count: 1}]));
+        expect(dashboard.body.topMissingSearches).toEqual(expect.arrayContaining([{term: missingTerm, count: 3}]));
     });
 
     it('caracteres especiales de SQL/LIKE no rompen la búsqueda', async () =>
