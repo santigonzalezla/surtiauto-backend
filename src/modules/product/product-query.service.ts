@@ -153,7 +153,12 @@ export class ProductQueryService
     {
         try
         {
-            return await this.prisma.product.findMany({where: PUBLISHED_LIVE, select: {slug: true, updatedAt: true}, orderBy: {updatedAt: 'desc'}});
+            const products = await this.prisma.product.findMany({
+                where:   PUBLISHED_LIVE,
+                select:  {slug: true, updatedAt: true, images: {select: {url: true}, orderBy: {sortOrder: 'asc'}, take: 1}},
+                orderBy: {updatedAt: 'desc'},
+            });
+            return products.map(({images, ...product}) => ({...product, imageUrl: images[0]?.url ?? null}));
         }
         catch (error)
         {

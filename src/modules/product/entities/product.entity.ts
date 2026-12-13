@@ -118,6 +118,7 @@ export class ProductSitemapEntryEntity implements Pick<ProductEntity, 'slug' | '
 {
     slug:      string;
     updatedAt: Date;
+    imageUrl:  string | null;   // foto principal: va en el sitemap para Google Imágenes
 }
 
 // Base de los feeds de Google Merchant, Meta y OpenAI (el frontend los arma en XML o JSONL)

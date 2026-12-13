@@ -373,6 +373,7 @@ describe('catálogo', () =>
             ]);
 
             expect(sitemap.body.map((sitemapEntry: {slug: string}) => sitemapEntry.slug)).toContain(product.slug);
+            expect(sitemap.body.find((sitemapEntry: {slug: string}) => sitemapEntry.slug === product.slug)).toHaveProperty('imageUrl');
             expect(count.body.count).toBeGreaterThan(0);
             expect(feed.status).toBe(200);
         });
