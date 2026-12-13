@@ -4,6 +4,7 @@ import {Public} from '../auth/decorators/public.decorator.js';
 import {ApiErrorCodes} from '../../common/docs/api-error-codes.decorator.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import {ProductQueryService} from './product-query.service.js';
+import {ProductFacetsService} from './product-facets.service.js';
 import {ProductFiltersDto} from './dto/product-filters.dto.js';
 
 // Catálogo público. Las rutas fijas van antes de :slug.
@@ -12,13 +13,23 @@ import {ProductFiltersDto} from './dto/product-filters.dto.js';
 @Controller('product')
 export class ProductController
 {
-    constructor(private readonly productQueryService: ProductQueryService) {}
+    constructor(
+        private readonly productQueryService:  ProductQueryService,
+        private readonly productFacetsService: ProductFacetsService,
+    ) {}
 
     @Get()
     @ApiOperation({summary: 'Productos publicados con filtros (categoría, marca, vehículo, atributos) y paginación'})
     async findPublic(@Query() filters: ProductFiltersDto)
     {
         return this.productQueryService.findPublic(filters);
+    }
+
+    @Get('facets')
+    @ApiOperation({summary: 'Opciones de cada filtro con su conteo (categorías, marcas, atributos, precio, stock y volumen)'})
+    async findFacets(@Query() filters: ProductFiltersDto)
+    {
+        return this.productFacetsService.findFacets(filters);
     }
 
     @Get('featured')

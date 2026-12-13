@@ -18,12 +18,29 @@ export class ProductFiltersDto
     @ApiProperty({description: 'Slug de la categoría', required: false, example: 'filtros-de-aceite'})
     category?: string;
 
+    // Una o varias marcas separadas por coma: "Michelin,Pirelli"
     @PlainText()
     @IsString()
-    @MaxLength(60)
+    @MaxLength(300)
     @IsOptional()
-    @ApiProperty({description: 'Marca del repuesto', required: false})
+    @ApiProperty({description: 'Marcas del repuesto, separadas por coma', required: false, example: 'Michelin,Pirelli'})
     brand?: string;
+
+    @Type(() => Number)
+    @IsInt()
+    @Min(0)
+    @Max(1_000_000_000)
+    @IsOptional()
+    @ApiProperty({description: 'Precio base mínimo en COP', required: false})
+    minPrice?: number;
+
+    @Type(() => Number)
+    @IsInt()
+    @Min(0)
+    @Max(1_000_000_000)
+    @IsOptional()
+    @ApiProperty({description: 'Precio base máximo en COP', required: false})
+    maxPrice?: number;
 
     // Filtro por vehículo: "¿le sirve a mi carro?"
     @PlainText()
@@ -60,6 +77,12 @@ export class ProductFiltersDto
     @IsOptional()
     @ApiProperty({description: 'Solo productos con unidades disponibles', required: false})
     inStock?: boolean;
+
+    @Transform(toBoolean)
+    @IsBoolean()
+    @IsOptional()
+    @ApiProperty({description: 'Solo productos con escalas de precio por volumen', required: false})
+    hasVolumePrice?: boolean;
 
     @IsIn(PRODUCT_SORTS)
     @IsOptional()

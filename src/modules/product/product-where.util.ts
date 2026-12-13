@@ -19,12 +19,30 @@ const buildAttributeConditions = (rawAttributeFilters: string | undefined): Prod
         attributeValues: {some: {value: {equals: attributeValue, mode: 'insensitive'}, categoryAttribute: {key: attributeKey}}},
     }));
 
+// "Michelin, Pirelli" → ['Michelin', 'Pirelli'] (máximo 20 marcas)
+export const parseBrandFilter = (rawBrands: string | undefined): string[] =>
+    (rawBrands ?? '').split(',').map(brandName => brandName.trim()).filter(Boolean).slice(0, 20);
+
+// Varias marcas se combinan con OR: "Michelin o Pirelli"
+const buildBrandCondition = (rawBrands: string | undefined): ProductWhereInput[] =>
+{
+    const brandNames = parseBrandFilter(rawBrands);
+    if (brandNames.length === 0) return [];
+    return [{OR: brandNames.map(brandName => ({brand: {equals: brandName, mode: 'insensitive' as const}}))}];
+};
+
+const buildPriceCondition = (filters: ProductFiltersDto): ProductWhereInput[] =>
+{
+    if (filters.minPrice === undefined && filters.maxPrice === undefined) return [];
+    return [{basePrice: {...(filters.minPrice !== undefined && {gte: filters.minPrice}), ...(filters.maxPrice !== undefined && {lte: filters.maxPrice})}}];
+};
+
 // Filtros que comparten la tienda y el panel
 const buildCatalogWhere = (filters: ProductFiltersDto): ProductWhereInput => ({
-    AND: buildAttributeConditions(filters.attributes),
-    ...(filters.category && {category: {slug: filters.category}}),
-    ...(filters.brand    && {brand: {equals: filters.brand, mode: 'insensitive'}}),
-    ...(filters.inStock  && {stock: {gt: 0}}),
+    AND: [...buildAttributeConditions(filters.attributes), ...buildBrandCondition(filters.brand), ...buildPriceCondition(filters)],
+    ...(filters.category       && {category: {slug: filters.category}}),
+    ...(filters.inStock        && {stock: {gt: 0}}),
+    ...(filters.hasVolumePrice && {priceTiers: {some: {}}}),
     ...((filters.make || filters.model || filters.year) && {
         fitments: {
             some: {

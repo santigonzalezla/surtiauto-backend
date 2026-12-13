@@ -78,29 +78,29 @@ export class ProductFaqEntity
 // ─── FORMAS PÚBLICAS ───────────────────────────────────────────────────────────
 // Los precios salen como number (COP sin decimales), nunca como Decimal.
 
-export class ProductCardEntity implements Pick<ProductEntity, 'id' | 'slug' | 'name' | 'sku' | 'brand' | 'stock'>
+export class ProductCardEntity implements Pick<ProductEntity, 'id' | 'slug' | 'name' | 'sku' | 'brand' | 'shortDescription' | 'stock'>
 {
-    id:             string;
-    slug:           string;
-    name:           string;
-    sku:            string;
-    brand:          string;
-    basePrice:      number;
-    compareAtPrice: number | null;
-    stock:          number;
-    isInStock:      boolean;
-    priceTiers:     PriceTierEntity[];
-    mainImage:      ProductImageEntity | null;
-    category:       {slug: string; name: string};
+    id:               string;
+    slug:             string;
+    name:             string;
+    sku:              string;
+    brand:            string;
+    shortDescription: string;
+    basePrice:        number;
+    compareAtPrice:   number | null;
+    stock:            number;
+    isInStock:        boolean;
+    priceTiers:       PriceTierEntity[];
+    mainImage:        ProductImageEntity | null;
+    category:         {slug: string; name: string};
 }
 
 export class ProductDetailEntity extends ProductCardEntity
-    implements Pick<ProductEntity, 'status' | 'reference' | 'gtin' | 'shortDescription' | 'description' | 'isFeatured' | 'sortOrder' | 'categoryId' | 'updatedAt'>
+    implements Pick<ProductEntity, 'status' | 'reference' | 'gtin' | 'description' | 'isFeatured' | 'sortOrder' | 'categoryId' | 'updatedAt'>
 {
     status:           ProductStatus;
     reference:        string | null;
     gtin:             string | null;
-    shortDescription: string;
     description:      string | null;
     isFeatured:       boolean;
     sortOrder:        number;

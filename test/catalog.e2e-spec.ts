@@ -224,6 +224,74 @@ describe('catálogo', () =>
         });
     });
 
+    describe('filtros y facetas de la tienda', () =>
+    {
+        const suffix       = uniqueSuffix();
+        const volumeBrand  = `Volumen ${suffix}`;
+        const premiumBrand = `Premium ${suffix}`;
+        const uniqueWidth  = String(900 + Math.floor(Math.random() * 90));
+        const bothBrands   = encodeURIComponent(`${volumeBrand},${premiumBrand}`);
+        let volumeProduct: {id: string};
+        let premiumProduct: {id: string};
+
+        const listIds = async (query: string) =>
+        {
+            const response = await testApp.api().get(`/api/product?${query}`);
+            expect(response.status).toBe(200);
+            return response.body.data.map((productCard: {id: string}) => productCard.id).toSorted();
+        };
+
+        beforeAll(async () =>
+        {
+            volumeProduct  = await createPublishedProduct(testApp, editorToken, tiresCategoryId, {
+                brand: volumeBrand, basePrice: 100_000, stock: 5, priceTiers: [{minQuantity: 4, unitPrice: 90_000}], attributeValues: completeTireValues(uniqueWidth),
+            });
+            premiumProduct = await createPublishedProduct(testApp, editorToken, tiresCategoryId, {
+                brand: premiumBrand, basePrice: 300_000, stock: 0, attributeValues: completeTireValues(uniqueWidth),
+            });
+        });
+
+        it('acepta varias marcas separadas por coma', async () =>
+        {
+            expect(await listIds(`brand=${bothBrands}`)).toEqual([volumeProduct.id, premiumProduct.id].toSorted());
+            expect(await listIds(`brand=${encodeURIComponent(volumeBrand)}`)).toEqual([volumeProduct.id]);
+        });
+
+        it('filtra por rango de precio, stock y precio por volumen', async () =>
+        {
+            expect(await listIds(`brand=${bothBrands}&minPrice=200000`)).toEqual([premiumProduct.id]);
+            expect(await listIds(`brand=${bothBrands}&maxPrice=150000`)).toEqual([volumeProduct.id]);
+            expect(await listIds(`brand=${bothBrands}&inStock=true`)).toEqual([volumeProduct.id]);
+            expect(await listIds(`brand=${bothBrands}&hasVolumePrice=true`)).toEqual([volumeProduct.id]);
+        });
+
+        it('las facetas cuentan cada opción ignorando su propio filtro', async () =>
+        {
+            const response = await testApp.api().get(`/api/product/facets?category=llantas&brand=${encodeURIComponent(volumeBrand)}&attributes=ancho:${uniqueWidth}`);
+
+            expect(response.status).toBe(200);
+            expect(response.body.brands).toEqual(expect.arrayContaining([{value: volumeBrand, count: 1}, {value: premiumBrand, count: 1}]));
+            expect(response.body.attributes.find((attribute: {key: string}) => attribute.key === 'ancho').options).toContainEqual({value: uniqueWidth, count: 1});
+            expect(response.body.categories).toContainEqual(expect.objectContaining({slug: 'llantas', count: 1}));
+            expect(response.body.inStockCount).toBe(1);
+            expect(response.body.volumePriceCount).toBe(1);
+        });
+
+        it('el rango de precio ignora el filtro de precio', async () =>
+        {
+            const response = await testApp.api().get(`/api/product/facets?brand=${bothBrands}&minPrice=250000`);
+
+            expect(response.body.priceRange).toEqual({min: 100_000, max: 300_000});
+        });
+
+        it('rechaza un precio negativo', async () =>
+        {
+            const response = await testApp.api().get('/api/product?minPrice=-5');
+
+            expect(response.status).toBe(400);
+        });
+    });
+
     describe('producto publicado en la tienda', () =>
     {
         let product: {id: string; slug: string};

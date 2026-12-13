@@ -31,18 +31,19 @@ const toPriceTiers = (product: ProductCardRecord | ProductDetailRecord) =>
     product.priceTiers.map(priceTier => ({minQuantity: priceTier.minQuantity, unitPrice: Number(priceTier.unitPrice)}));
 
 export const toProductCard = (product: ProductCardRecord | ProductDetailRecord): ProductCardEntity => ({
-    id:             product.id,
-    slug:           product.slug,
-    name:           product.name,
-    sku:            product.sku,
-    brand:          product.brand,
-    basePrice:      Number(product.basePrice),
-    compareAtPrice: toNullableNumber(product.compareAtPrice),
-    stock:          product.stock,
-    isInStock:      product.stock > 0,
-    priceTiers:     toPriceTiers(product),
-    mainImage:      (product.images[0] as ProductImageEntity | undefined) ?? null,
-    category:       {slug: product.category.slug, name: product.category.name},
+    id:               product.id,
+    slug:             product.slug,
+    name:             product.name,
+    sku:              product.sku,
+    brand:            product.brand,
+    shortDescription: product.shortDescription,
+    basePrice:        Number(product.basePrice),
+    compareAtPrice:   toNullableNumber(product.compareAtPrice),
+    stock:            product.stock,
+    isInStock:        product.stock > 0,
+    priceTiers:       toPriceTiers(product),
+    mainImage:        (product.images[0] as ProductImageEntity | undefined) ?? null,
+    category:         {slug: product.category.slug, name: product.category.name},
 });
 
 // Todos los atributos de la categoría, cada uno con el valor del producto si lo tiene
