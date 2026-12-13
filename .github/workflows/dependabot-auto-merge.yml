@@ -1,0 +1,26 @@
+# Activa el merge automático en los PR de Dependabot con cambios menores o de parche.
+# GitHub solo los mergea cuando pasan los checks obligatorios de la rama main; las versiones mayores quedan para revisión manual.
+name: dependabot-auto-merge
+
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable-auto-merge:
+    name: merge automático de dependabot
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    steps:
+      - name: Leer el tipo de actualización
+        id: metadata
+        uses: dependabot/fetch-metadata@v2
+
+      - name: Activar el merge automático (squash)
+        if: steps.metadata.outputs.update-type != 'version-update:semver-major'
+        run: gh pr merge --auto --squash --delete-branch "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
