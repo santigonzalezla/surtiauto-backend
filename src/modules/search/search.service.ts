@@ -25,7 +25,7 @@ export class SearchService
         try
         {
             const normalizedTerm = normalizeSearchTerm(searchTerm);
-            const matchingIds    = await this.findMatchingProductIds(normalizedTerm, limit);
+            const matchingIds    = await this.findRankedProductIds(normalizedTerm, limit);
 
             const products    = await this.prisma.product.findMany({where: {id: {in: matchingIds}}, include: PRODUCT_CARD_INCLUDE});
             const productById = new Map(products.map(product => [product.id, product]));
@@ -41,8 +41,9 @@ export class SearchService
         }
     }
 
+    // IDs ordenados por relevancia. También los usa el catálogo para combinar la búsqueda con los filtros.
     // $queryRaw con template: los valores viajan como parámetros, nunca interpolados en el SQL
-    private async findMatchingProductIds(normalizedTerm: string, limit: number): Promise<string[]>
+    async findRankedProductIds(normalizedTerm: string, limit: number): Promise<string[]>
     {
         const containsPattern = `%${escapeLikePattern(normalizedTerm)}%`;
 
@@ -76,7 +77,7 @@ export class SearchService
     }
 
     // No debe frenar la respuesta ni hacerla fallar
-    private async recordSearch(searchTerm: string, normalizedTerm: string, resultCount: number): Promise<void>
+    async recordSearch(searchTerm: string, normalizedTerm: string, resultCount: number): Promise<void>
     {
         try
         {

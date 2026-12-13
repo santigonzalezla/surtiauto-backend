@@ -1,6 +1,6 @@
 import {ApiProperty} from '@nestjs/swagger';
 import {Transform, Type} from 'class-transformer';
-import {IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min} from 'class-validator';
+import {IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength} from 'class-validator';
 import {PlainText} from '../../../common/security/sanitize.util.js';
 import {ProductStatus} from '../entities/product.entity.js';
 
@@ -11,6 +11,15 @@ const toBoolean = ({value}: {value: unknown}) => value === 'true' || value === t
 
 export class ProductFiltersDto
 {
+    // Búsqueda tolerante a errores de tipeo (pg_trgm): se combina con el resto de filtros
+    @PlainText()
+    @IsString()
+    @MinLength(2, {message: 'Escribe al menos 2 letras'})
+    @MaxLength(80)
+    @IsOptional()
+    @ApiProperty({description: 'Texto a buscar (nombre, marca, SKU o referencia)', required: false, example: 'filtro aceite spark'})
+    search?: string;
+
     @PlainText()
     @IsString()
     @MaxLength(100)
@@ -108,13 +117,7 @@ export class ProductFiltersDto
 
 export class AdminProductFiltersDto extends ProductFiltersDto
 {
-    @PlainText()
-    @IsString()
-    @MaxLength(80)
-    @IsOptional()
-    @ApiProperty({description: 'Texto en nombre, SKU o referencia', required: false})
-    search?: string;
-
+    // search (heredado) en el panel busca por "contiene" en nombre, SKU o referencia: ver buildAdminWhere
     @IsEnum(ProductStatus)
     @IsOptional()
     @ApiProperty({description: 'Estado', enum: ProductStatus, required: false})

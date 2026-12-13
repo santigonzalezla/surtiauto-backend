@@ -251,6 +251,29 @@ describe('catálogo', () =>
             });
         });
 
+        it('combina la búsqueda de texto con los filtros y las facetas', async () =>
+        {
+            // La búsqueda es tolerante: puede traer marcas parecidas de otras corridas, por eso se revisa inclusión
+            const searchTerm = encodeURIComponent(volumeBrand.toLowerCase());
+            expect(await listIds(`search=${searchTerm}`)).toContain(volumeProduct.id);
+
+            const inStockIds = await listIds(`search=${searchTerm}&inStock=true`);
+            expect(inStockIds).toContain(volumeProduct.id);
+            expect(inStockIds).not.toContain(premiumProduct.id);
+            expect(await listIds(`search=${searchTerm}&minPrice=200000`)).not.toContain(volumeProduct.id);
+
+            const facets = await testApp.api().get(`/api/product/facets?search=${searchTerm}`);
+            expect(facets.status).toBe(200);
+            expect(facets.body.brands).toContainEqual({value: volumeBrand, count: 1});
+        });
+
+        it('rechaza una búsqueda de una sola letra', async () =>
+        {
+            const response = await testApp.api().get('/api/product?search=a');
+            expect(response.status).toBe(400);
+            expect(response.body.code).toBe('VAL_001');
+        });
+
         it('acepta varias marcas separadas por coma', async () =>
         {
             expect(await listIds(`brand=${bothBrands}`)).toEqual([volumeProduct.id, premiumProduct.id].toSorted());

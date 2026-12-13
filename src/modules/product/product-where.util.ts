@@ -54,9 +54,14 @@ const buildCatalogWhere = (filters: ProductFiltersDto): ProductWhereInput => ({
     }),
 });
 
-// La tienda solo ve lo publicado, vivo y en categorías activas
-export const buildPublicWhere = (filters: ProductFiltersDto): ProductWhereInput => ({
+// Tope de coincidencias de una búsqueda que se cruzan con los filtros del catálogo
+export const SEARCH_MATCH_LIMIT = 500;
+
+// La tienda solo ve lo publicado, vivo y en categorías activas.
+// matchingIds: resultado de la búsqueda de texto (pg_trgm), si la hay.
+export const buildPublicWhere = (filters: ProductFiltersDto, matchingIds?: string[]): ProductWhereInput => ({
     ...buildCatalogWhere(filters),
+    ...(matchingIds && {id: {in: matchingIds}}),
     status:    ProductStatus.PUBLISHED,
     deletedAt: null,
     category:  {isActive: true, deletedAt: null, ...(filters.category && {slug: filters.category})},

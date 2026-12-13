@@ -6,8 +6,10 @@ import {ProductFacetsService} from './product-facets.service.js';
 import {ProductAdminService} from './product-admin.service.js';
 import {ProductImageService} from './product-image.service.js';
 import {ProductAttributeService} from './product-attribute.service.js';
+import {SearchModule} from '../search/search.module.js';
 
 @Module({
+    imports:     [SearchModule],
     controllers: [ProductAdminController, ProductController],
     providers:   [ProductQueryService, ProductFacetsService, ProductAdminService, ProductImageService, ProductAttributeService],
 })

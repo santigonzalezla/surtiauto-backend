@@ -6,9 +6,21 @@ import type {Paginated} from '../../interfaces/Paginated.js';
 import type {AdminProductFiltersDto, ProductFiltersDto} from './dto/product-filters.dto.js';
 import {ProductStatus, type AdminProductCardEntity, type ProductCardEntity, type ProductDetailEntity, type ProductFeedItemEntity, type ProductSitemapEntryEntity} from './entities/product.entity.js';
 import {PRODUCT_CARD_INCLUDE, PRODUCT_DETAIL_INCLUDE, toProductCard, toProductDetail} from './product.mapper.js';
-import {buildAdminWhere, buildPublicWhere, DEFAULT_PAGE_SIZE, PRODUCT_ORDER_BY} from './product-where.util.js';
+import {buildAdminWhere, buildPublicWhere, DEFAULT_PAGE_SIZE, PRODUCT_ORDER_BY, SEARCH_MATCH_LIMIT} from './product-where.util.js';
+import {SearchService} from '../search/search.service.js';
+import {normalizeSearchTerm} from '../search/search-term.util.js';
+import type {ProductWhereInput} from '../prisma/prisma.types.js';
 
 const FEATURED_LIMIT = 12;
+
+// Solo se registra la búsqueda tal como la escribió la persona (con o sin categoría):
+// cargar más, ordenar o filtrar los resultados no es una búsqueda nueva
+const isFreshSearch = (filters: ProductFiltersDto): boolean =>
+    (filters.page ?? 1) === 1
+    && (filters.sort ?? 'recommended') === 'recommended'
+    && !filters.brand && !filters.attributes && !filters.make && !filters.model && !filters.year
+    && filters.minPrice === undefined && filters.maxPrice === undefined
+    && !filters.inStock && !filters.hasVolumePrice;
 const PUBLISHED_LIVE = {status: ProductStatus.PUBLISHED, deletedAt: null, category: {isActive: true, deletedAt: null}};
 
 // Lecturas del catálogo: tienda, SEO (sitemap, conteo, feed) y panel
@@ -17,7 +29,10 @@ export class ProductQueryService
 {
     private readonly logger = new Logger(ProductQueryService.name);
 
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma:        PrismaService,
+        private readonly searchService: SearchService,
+    ) {}
 
     // ─── TIENDA ──────────────────────────────────────────────────────────────────
 
@@ -25,28 +40,56 @@ export class ProductQueryService
     {
         try
         {
-            const page  = filters.page ?? 1;
-            const limit = filters.limit ?? DEFAULT_PAGE_SIZE;
-            const where = buildPublicWhere(filters);
+            const page           = filters.page ?? 1;
+            const limit          = filters.limit ?? DEFAULT_PAGE_SIZE;
+            const normalizedTerm = filters.search ? normalizeSearchTerm(filters.search) : undefined;
+            const matchingIds    = normalizedTerm ? await this.searchService.findRankedProductIds(normalizedTerm, SEARCH_MATCH_LIMIT) : undefined;
+            const where          = buildPublicWhere(filters, matchingIds);
 
-            const [products, total] = await this.prisma.$transaction([
-                this.prisma.product.findMany({
-                    where,
-                    orderBy: PRODUCT_ORDER_BY[filters.sort ?? 'recommended'],
-                    skip:    (page - 1) * limit,
-                    take:    limit,
-                    include: PRODUCT_CARD_INCLUDE,
-                }),
-                this.prisma.product.count({where}),
-            ]);
+            // Con búsqueda y orden "recomendado" manda la relevancia, que Prisma no sabe ordenar
+            const result = matchingIds && (filters.sort ?? 'recommended') === 'recommended'
+                ? await this.findByRelevance(where, matchingIds, page, limit)
+                : await this.findByOrder(where, filters, page, limit);
 
-            return {data: products.map(toProductCard), total, page, limit};
+            if (filters.search && normalizedTerm && isFreshSearch(filters)) void this.searchService.recordSearch(filters.search, normalizedTerm, result.total);
+            return result;
         }
         catch (error)
         {
             this.logger.error('findPublic → failed', error as Error);
             throw new BusinessException(ErrorCode.SRV_000);
         }
+    }
+
+    private async findByOrder(where: ProductWhereInput, filters: ProductFiltersDto, page: number, limit: number): Promise<Paginated<ProductCardEntity>>
+    {
+        const [products, total] = await this.prisma.$transaction([
+            this.prisma.product.findMany({
+                where,
+                orderBy: PRODUCT_ORDER_BY[filters.sort ?? 'recommended'],
+                skip:    (page - 1) * limit,
+                take:    limit,
+                include: PRODUCT_CARD_INCLUDE,
+            }),
+            this.prisma.product.count({where}),
+        ]);
+
+        return {data: products.map(toProductCard), total, page, limit};
+    }
+
+    // Filtra en la base, ordena en memoria según el ranking de la búsqueda y pagina
+    private async findByRelevance(where: ProductWhereInput, rankedIds: string[], page: number, limit: number): Promise<Paginated<ProductCardEntity>>
+    {
+        const filteredRows = await this.prisma.product.findMany({where, select: {id: true}});
+        const filteredIds  = new Set(filteredRows.map(filteredRow => filteredRow.id));
+        const orderedIds   = rankedIds.filter(productId => filteredIds.has(productId));
+        const pageIds      = orderedIds.slice((page - 1) * limit, page * limit);
+
+        const products    = await this.prisma.product.findMany({where: {id: {in: pageIds}}, include: PRODUCT_CARD_INCLUDE});
+        const productById = new Map(products.map(product => [product.id, product]));
+        const pageCards   = pageIds.flatMap(productId => (productById.has(productId) ? [toProductCard(productById.get(productId)!)] : []));
+
+        return {data: pageCards, total: orderedIds.length, page, limit};
     }
 
     async findFeatured(): Promise<ProductCardEntity[]>

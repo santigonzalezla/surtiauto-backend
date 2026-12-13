@@ -5,7 +5,9 @@ import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import {parseAttributeFilters} from '../category/attribute-value.util.js';
 import type {ProductFiltersDto} from './dto/product-filters.dto.js';
 import type {AttributeFacetEntity, CategoryFacetEntity, FacetOptionEntity, PriceRangeEntity, ProductFacetsEntity} from './entities/product-facets.entity.js';
-import {buildPublicWhere} from './product-where.util.js';
+import {buildPublicWhere, SEARCH_MATCH_LIMIT} from './product-where.util.js';
+import {SearchService} from '../search/search.service.js';
+import {normalizeSearchTerm} from '../search/search-term.util.js';
 
 const MAX_OPTIONS_PER_FACET = 30;
 
@@ -26,19 +28,25 @@ export class ProductFacetsService
 {
     private readonly logger = new Logger(ProductFacetsService.name);
 
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma:        PrismaService,
+        private readonly searchService: SearchService,
+    ) {}
 
     async findFacets(filters: ProductFiltersDto): Promise<ProductFacetsEntity>
     {
         try
         {
+            // Con búsqueda, todas las facetas cuentan solo dentro de las coincidencias (sin registrar la búsqueda otra vez)
+            const matchingIds = filters.search ? await this.searchService.findRankedProductIds(normalizeSearchTerm(filters.search), SEARCH_MATCH_LIMIT) : undefined;
+
             const [categories, brands, attributes, priceRange, inStockCount, volumePriceCount] = await Promise.all([
-                this.countByCategory(filters),
-                this.countByBrand(filters),
-                this.countByAttribute(filters),
-                this.findPriceRange(filters),
-                this.prisma.product.count({where: buildPublicWhere(withOverrides(filters, {inStock: true}))}),
-                this.prisma.product.count({where: buildPublicWhere(withOverrides(filters, {hasVolumePrice: true}))}),
+                this.countByCategory(filters, matchingIds),
+                this.countByBrand(filters, matchingIds),
+                this.countByAttribute(filters, matchingIds),
+                this.findPriceRange(filters, matchingIds),
+                this.prisma.product.count({where: buildPublicWhere(withOverrides(filters, {inStock: true}), matchingIds)}),
+                this.prisma.product.count({where: buildPublicWhere(withOverrides(filters, {hasVolumePrice: true}), matchingIds)}),
             ]);
 
             return {categories, brands, attributes, priceRange, inStockCount, volumePriceCount};
@@ -52,11 +60,11 @@ export class ProductFacetsService
 
     // ─── FACETAS ─────────────────────────────────────────────────────────────────
 
-    private async countByCategory(filters: ProductFiltersDto): Promise<CategoryFacetEntity[]>
+    private async countByCategory(filters: ProductFiltersDto, matchingIds: string[] | undefined): Promise<CategoryFacetEntity[]>
     {
         const productCounts = await this.prisma.product.groupBy({
             by:     ['categoryId'],
-            where:  buildPublicWhere(withOverrides(filters, {category: undefined, attributes: undefined})),
+            where:  buildPublicWhere(withOverrides(filters, {category: undefined, attributes: undefined}), matchingIds),
             _count: {_all: true},
         });
         const countByCategoryId = new Map(productCounts.map(productCount => [productCount.categoryId, productCount._count._all]));
@@ -70,11 +78,11 @@ export class ProductFacetsService
         return categories.map(category => ({slug: category.slug, name: category.name, count: countByCategoryId.get(category.id) ?? 0}));
     }
 
-    private async countByBrand(filters: ProductFiltersDto): Promise<FacetOptionEntity[]>
+    private async countByBrand(filters: ProductFiltersDto, matchingIds: string[] | undefined): Promise<FacetOptionEntity[]>
     {
         const productCounts = await this.prisma.product.groupBy({
             by:      ['brand'],
-            where:   buildPublicWhere(withOverrides(filters, {brand: undefined})),
+            where:   buildPublicWhere(withOverrides(filters, {brand: undefined}), matchingIds),
             _count:  {_all: true},
             orderBy: {brand: 'asc'},
             take:    MAX_OPTIONS_PER_FACET,
@@ -84,7 +92,7 @@ export class ProductFacetsService
     }
 
     // Solo con una categoría elegida: los atributos (ancho, rin, viscosidad...) son de cada categoría
-    private async countByAttribute(filters: ProductFiltersDto): Promise<AttributeFacetEntity[]>
+    private async countByAttribute(filters: ProductFiltersDto, matchingIds: string[] | undefined): Promise<AttributeFacetEntity[]>
     {
         if (!filters.category) return [];
 
@@ -98,7 +106,7 @@ export class ProductFacetsService
         {
             const valueCounts = await this.prisma.productAttributeValue.groupBy({
                 by:     ['value', 'numberValue'],
-                where:  {categoryAttributeId: attribute.id, product: buildPublicWhere(withOverrides(filters, {attributes: withoutAttribute(filters.attributes, attribute.key)}))},
+                where:  {categoryAttributeId: attribute.id, product: buildPublicWhere(withOverrides(filters, {attributes: withoutAttribute(filters.attributes, attribute.key)}), matchingIds)},
                 _count: {_all: true},
             });
 
@@ -112,10 +120,10 @@ export class ProductFacetsService
         }));
     }
 
-    private async findPriceRange(filters: ProductFiltersDto): Promise<PriceRangeEntity | null>
+    private async findPriceRange(filters: ProductFiltersDto, matchingIds: string[] | undefined): Promise<PriceRangeEntity | null>
     {
         const priceBounds = await this.prisma.product.aggregate({
-            where: buildPublicWhere(withOverrides(filters, {minPrice: undefined, maxPrice: undefined})),
+            where: buildPublicWhere(withOverrides(filters, {minPrice: undefined, maxPrice: undefined}), matchingIds),
             _min:  {basePrice: true},
             _max:  {basePrice: true},
         });
