@@ -4,12 +4,16 @@ import {AuditLogService} from '../audit-log/audit-log.service.js';
 import {RevalidationService} from '../../utils/revalidation/revalidation.service.js';
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
-import {stripHtml, trimText} from '../../common/security/sanitize.util.js';
 import {PRODUCT_CARD_INCLUDE, toProductCard} from '../product/product.mapper.js';
 import {ProductStatus} from '../product/entities/product.entity.js';
 import {CreateSectionDto} from './dto/create-section.dto.js';
 import {UpdateSectionDto} from './dto/update-section.dto.js';
-import type {SectionEntity, SectionWithProductsEntity} from './entities/section.entity.js';
+import {ReorderSectionsDto} from './dto/reorder-sections.dto.js';
+import {RulePreviewDto} from './dto/rule-preview.dto.js';
+import {SectionType, type SectionEntity, type SectionWithProductsEntity} from './entities/section.entity.js';
+import {buildRuleOrderBy, buildRuleWhere, readSectionRule, type SectionRule} from './section-rule.util.js';
+import {sanitizeSectionSettings} from './section-settings.util.js';
+import type {SectionRulePreview} from '../../interfaces/SectionRulePreview.js';
 import type {InputJsonValue} from '../prisma/prisma.types.js';
 
 const sectionProductsInclude = (onlyPublished: boolean) => ({
@@ -19,6 +23,14 @@ const sectionProductsInclude = (onlyPublished: boolean) => ({
         include: {product: {include: PRODUCT_CARD_INCLUDE}},
     },
 });
+
+// Bloques propios de la página: los crea la migración, existen una vez y no cambian de tipo ni se borran
+export const BUILTIN_SECTION_TYPES = new Set<SectionType>([SectionType.CATALOG, SectionType.TOP_ORDERED, SectionType.BULK_SHOWCASE, SectionType.CATEGORIES]);
+
+// Se muestran aunque no tengan productos propios (el banner, las medidas y los bloques de la página)
+const SECTION_TYPES_WITHOUT_PRODUCTS = new Set<SectionType>([SectionType.BANNER, SectionType.SHOP_BY_SIZE, ...BUILTIN_SECTION_TYPES]);
+
+const PUBLISHED_LIVE = {status: ProductStatus.PUBLISHED, deletedAt: null, category: {isActive: true, deletedAt: null}};
 
 // Bloques del inicio (rieles de productos, ofertas relámpago, kits, banners...)
 @Injectable()
@@ -48,9 +60,8 @@ export class SectionService
                 include: sectionProductsInclude(true),
             });
 
-            return sections
-                .map(section => this.toSectionWithProducts(section))
-                .filter(section => section.type === 'BANNER' || section.products.length > 0);
+            const sectionsWithProducts = await Promise.all(sections.map(section => this.withRuleProducts(this.toSectionWithProducts(section))));
+            return sectionsWithProducts.filter(section => SECTION_TYPES_WITHOUT_PRODUCTS.has(section.type) || section.products.length > 0);
         }
         catch (error)
         {
@@ -77,12 +88,16 @@ export class SectionService
     {
         try
         {
+            if (BUILTIN_SECTION_TYPES.has(dto.type)) throw new BusinessException(ErrorCode.SECT_002);
             this.assertDateRange(dto.startsAt, dto.endsAt);
             const {productIds, settings, ...sectionData} = dto;
+            const lastSection = await this.prisma.section.findFirst({where: {deletedAt: null}, orderBy: {sortOrder: 'desc'}, select: {sortOrder: true}});
 
+            // Sin orden explícito, la sección nueva queda al final del inicio
             const section = await this.prisma.section.create({
                 data: {
                     ...sectionData,
+                    sortOrder: dto.sortOrder ?? (lastSection?.sortOrder ?? -1) + 1,
                     settings: this.sanitizeSettings(settings),
                     products: {create: (productIds ?? []).map((productId, position) => ({productId, sortOrder: position}))},
                 },
@@ -106,6 +121,11 @@ export class SectionService
         try
         {
             const currentSection = await this.findOneOrFail(sectionId);
+            const isBuiltin      = BUILTIN_SECTION_TYPES.has(currentSection.type);
+            if (dto.type && dto.type !== currentSection.type && (isBuiltin || BUILTIN_SECTION_TYPES.has(dto.type)))
+                throw new BusinessException(ErrorCode.SECT_002);
+            // El catálogo siempre se ve: es la puerta al resto de la tienda
+            if (currentSection.type === SectionType.CATALOG) dto.isActive = true;
             this.assertDateRange(dto.startsAt ?? currentSection.startsAt ?? undefined, dto.endsAt ?? currentSection.endsAt ?? undefined);
             const {productIds, settings, ...sectionData} = dto;
 
@@ -135,7 +155,8 @@ export class SectionService
     {
         try
         {
-            await this.findOneOrFail(sectionId);
+            const section = await this.findOneOrFail(sectionId);
+            if (BUILTIN_SECTION_TYPES.has(section.type)) throw new BusinessException(ErrorCode.SECT_002);
             await this.prisma.section.update({where: {id: sectionId}, data: {deletedAt: new Date(), isActive: false}});
 
             await this.auditLogService.record(actorUserId, 'section.remove', 'Section', sectionId);
@@ -151,7 +172,74 @@ export class SectionService
         }
     }
 
+    // El orden llega completo (todas las secciones vivas): así nunca quedan posiciones repetidas
+    async reorder(dto: ReorderSectionsDto, actorUserId: string): Promise<SectionWithProductsEntity[]>
+    {
+        try
+        {
+            const liveSections = await this.prisma.section.findMany({where: {deletedAt: null}, select: {id: true}});
+            const liveIds      = new Set(liveSections.map(section => section.id));
+            const sentIds      = new Set(dto.sectionIds);
+            const isComplete   = sentIds.size === dto.sectionIds.length && sentIds.size === liveIds.size && dto.sectionIds.every(sectionId => liveIds.has(sectionId));
+            if (!isComplete) throw new BusinessException(ErrorCode.SECT_003);
+
+            await this.prisma.$transaction(dto.sectionIds.map((sectionId, position) =>
+                this.prisma.section.update({where: {id: sectionId}, data: {sortOrder: position}})));
+
+            await this.auditLogService.record(actorUserId, 'section.reorder', 'Section', dto.sectionIds[0]);
+            this.revalidationService.revalidate(['sections']);
+            this.logger.log(`reorder → success count=${dto.sectionIds.length}`);
+            return this.findAll();
+        }
+        catch (error)
+        {
+            if (error instanceof HttpException) throw error;
+            this.logger.error('reorder → failed', error as Error);
+            throw new BusinessException(ErrorCode.SRV_000);
+        }
+    }
+
+    // Lo que traería hoy una regla automática, para el editor del panel
+    async previewRule(dto: RulePreviewDto): Promise<SectionRulePreview>
+    {
+        try
+        {
+            const {rule, sort, categoryId, limit, stockThreshold} = dto;
+            const sectionRule = readSectionRule({source: 'auto', rule, sort, categoryId, limit, stockThreshold})!;
+            const where       = {...PUBLISHED_LIVE, ...buildRuleWhere(sectionRule)};
+            const [total, products] = await Promise.all([
+                this.prisma.product.count({where}),
+                this.findRuleProducts(sectionRule),
+            ]);
+            return {total, products};
+        }
+        catch (error)
+        {
+            this.logger.error('previewRule → failed', error as Error);
+            throw new BusinessException(ErrorCode.SRV_000);
+        }
+    }
+
     // ─── HELPERS ─────────────────────────────────────────────────────────────────
+
+    private async findRuleProducts(sectionRule: SectionRule)
+    {
+        const products = await this.prisma.product.findMany({
+            where:   {...PUBLISHED_LIVE, ...buildRuleWhere(sectionRule)},
+            orderBy: buildRuleOrderBy(sectionRule),
+            take:    sectionRule.limit,
+            include: PRODUCT_CARD_INCLUDE,
+        });
+        return products.map(toProductCard);
+    }
+
+    // Una sección automática cambia sus productos elegidos a mano por los que hoy cumplen su regla
+    private async withRuleProducts(section: SectionWithProductsEntity): Promise<SectionWithProductsEntity>
+    {
+        const sectionRule = readSectionRule(section.settings);
+        if (sectionRule) section.products = await this.findRuleProducts(sectionRule);
+        return section;
+    }
 
     private async findOneOrFail(sectionId: string): Promise<SectionWithProductsEntity>
     {
@@ -166,17 +254,9 @@ export class SectionService
             throw new BusinessException(ErrorCode.VAL_001, {}, [{field: 'endsAt', messages: ['La fecha final debe ser posterior a la inicial']}]);
     }
 
-    // Solo textos planos, números y booleanos de primer nivel
     private sanitizeSettings(settings: Record<string, unknown> | undefined): InputJsonValue | undefined
     {
-        if (!settings) return undefined;
-
-        const safeEntries = Object.entries(settings)
-            .slice(0, 20)
-            .filter(([, settingValue]) => ['string', 'number', 'boolean'].includes(typeof settingValue))
-            .map(([settingKey, settingValue]) => [settingKey, typeof settingValue === 'string' ? stripHtml(trimText(settingValue)) : settingValue]);
-
-        return Object.fromEntries(safeEntries) as InputJsonValue;
+        return settings ? sanitizeSectionSettings(settings) as InputJsonValue : undefined;
     }
 
     private toSectionWithProducts(section: SectionEntity & {products: {product: Parameters<typeof toProductCard>[0]}[]}): SectionWithProductsEntity

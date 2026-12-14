@@ -67,6 +67,51 @@ describe('contenido del sitio', () =>
         {
             expectApiError(await asEditor('delete', '/api/admin/section/00000000-0000-4000-8000-000000000000'), 404, 'SECT_001');
         });
+
+        it('los bloques propios de la página existen y no se crean, borran ni cambian de tipo', async () =>
+        {
+            const sections = (await asEditor('get', '/api/admin/section')).body as {id: string; type: string}[];
+            const catalog  = sections.find(section => section.type === 'CATALOG')!;
+            expect(sections.map(section => section.type)).toEqual(expect.arrayContaining(['CATALOG', 'TOP_ORDERED', 'BULK_SHOWCASE', 'CATEGORIES']));
+
+            expectApiError(await asEditor('post', '/api/admin/section').send({type: 'CATALOG', title: 'Otro catálogo'}), 400, 'SECT_002');
+            expectApiError(await asEditor('delete', `/api/admin/section/${catalog.id}`), 400, 'SECT_002');
+            expectApiError(await asEditor('patch', `/api/admin/section/${catalog.id}`).send({type: 'BANNER'}), 400, 'SECT_002');
+
+            const hidden = await asEditor('patch', `/api/admin/section/${catalog.id}`).send({isActive: false});
+            expect(hidden.body.isActive).toBe(true);
+        });
+
+        it('el orden se guarda completo y la tienda lo respeta', async () =>
+        {
+            const sections   = (await asEditor('get', '/api/admin/section')).body as {id: string}[];
+            const reversed   = sections.map(section => section.id).reverse();
+            const reordered  = await asEditor('patch', '/api/admin/section/order').send({sectionIds: reversed});
+
+            expect(reordered.status).toBe(200);
+            expect(reordered.body.map((section: {id: string}) => section.id)).toEqual(reversed);
+            expectApiError(await asEditor('patch', '/api/admin/section/order').send({sectionIds: reversed.slice(1)}), 400, 'SECT_003');
+        });
+
+        it('una sección automática trae los productos de su regla y guarda listas y enlaces seguros', async () =>
+        {
+            const product  = await createPublishedProduct(testApp, editorToken, await findCategoryId(testApp, 'frenos'), {stock: 2});
+            const preview  = await asEditor('get', '/api/admin/section/rule-preview?rule=low_stock&stockThreshold=3&limit=24');
+            expect(preview.body.total).toBeGreaterThan(0);
+
+            const response = await asEditor('post', '/api/admin/section').send({
+                type: 'LAST_UNITS', title: 'Últimas automáticas e2e',
+                settings: {source: 'auto', rule: 'low_stock', stockThreshold: 3, limit: 24, sizes: ['205/55 R16'], link: {label: 'Ver', href: 'javascript:alert(1)'}},
+            });
+            expect(response.status).toBe(201);
+            const lastSortOrder = Math.max(...(await asEditor('get', '/api/admin/section')).body.map((section: {sortOrder: number}) => section.sortOrder));
+            expect(response.body.sortOrder).toBe(lastSortOrder);
+            expect(response.body.settings.sizes).toEqual(['205/55 R16']);
+            expect(response.body.settings.link).toBeUndefined();
+
+            const publicSection = (await testApp.api().get('/api/section')).body.find((section: {title: string}) => section.title === 'Últimas automáticas e2e');
+            expect(publicSection.products.map((productCard: {id: string}) => productCard.id)).toContain(product.id);
+        });
     });
 
     describe('consentimiento de cookies', () =>
@@ -101,6 +146,29 @@ describe('contenido del sitio', () =>
                 orders:             {pending: expect.any(Number), confirmedLast30Days: expect.any(Number), revenueLast30Days: expect.any(Number)},
                 topMissingSearches: expect.any(Array),
             });
+        });
+
+        it('la actividad trae un día por entrada del rango y compara con el periodo anterior', async () =>
+        {
+            const response = await testApp.api().get('/api/dashboard/activity?days=7').set('Authorization', bearer(editorToken));
+
+            expect(response.status).toBe(200);
+            expect(response.body.daily).toHaveLength(7);
+            expect(response.body).toMatchObject({
+                days:           7,
+                orders:         {current: expect.any(Number), previous: expect.any(Number)},
+                estimatedValue: {current: expect.any(Number), previous: expect.any(Number)},
+                volumeShare:    {current: expect.any(Number), previous: expect.any(Number)},
+                stock:          {outOfStock: expect.any(Number), published: expect.any(Number)},
+                topProducts:    expect.any(Array),
+                recentOrders:   expect.any(Array),
+            });
+        });
+
+        it('rechaza rangos que no están en el selector', async () =>
+        {
+            const response = await testApp.api().get('/api/dashboard/activity?days=9').set('Authorization', bearer(editorToken));
+            expectApiError(response, 400, 'VAL_001');
         });
     });
 });

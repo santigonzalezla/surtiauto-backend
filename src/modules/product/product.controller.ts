@@ -39,6 +39,13 @@ export class ProductController
         return this.productQueryService.findFeatured();
     }
 
+    @Get('top-ordered')
+    @ApiOperation({summary: 'Lo más pedido por WhatsApp en los últimos 90 días (se completa con destacados)'})
+    async findTopOrdered()
+    {
+        return this.productQueryService.findTopOrdered();
+    }
+
     @Get('sitemap')
     @ApiOperation({summary: 'Slugs y fechas de los productos publicados (sitemap.xml)'})
     async findSitemapEntries()

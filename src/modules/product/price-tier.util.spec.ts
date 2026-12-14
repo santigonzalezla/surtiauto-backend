@@ -1,4 +1,4 @@
-import {arePriceTiersValid, findNextPriceTier, resolveUnitPrice} from './price-tier.util.js';
+import {arePriceTiersValid, describeAppliedTier, findNextPriceTier, resolveUnitPrice} from './price-tier.util.js';
 
 const basePrice  = 12_000;
 const priceTiers = [{minQuantity: 12, unitPrice: 9_800}, {minQuantity: 6, unitPrice: 10_500}];
@@ -61,6 +61,21 @@ describe('price-tier.util', () =>
         it('devuelve null si ya alcanzó la última', () =>
         {
             expect(findNextPriceTier(priceTiers, 12)).toBeNull();
+        });
+    });
+
+    describe('describeAppliedTier', () =>
+    {
+        it('da el rango de la escala aplicada, incluido el del precio base', () =>
+        {
+            expect(describeAppliedTier(priceTiers, 3)).toEqual({minQuantity: 1, maxQuantity: 5});
+            expect(describeAppliedTier(priceTiers, 7)).toEqual({minQuantity: 6, maxQuantity: 11});
+            expect(describeAppliedTier(priceTiers, 40)).toEqual({minQuantity: 12, maxQuantity: null});
+        });
+
+        it('un producto sin escalas no tiene rango', () =>
+        {
+            expect(describeAppliedTier([], 3)).toBeNull();
         });
     });
 });

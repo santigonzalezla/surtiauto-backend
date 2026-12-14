@@ -32,6 +32,18 @@ export const resolveUnitPrice = (basePrice: number, priceTiers: PriceTierInput[]
     return reachedTiers.reduce((bestTier, priceTier) => (priceTier.minQuantity > bestTier.minQuantity ? priceTier : bestTier)).unitPrice;
 };
 
+// Rango de cantidades de la escala que se aplicó ("Escala 4–7", "Escala 12+"; sin escalas, null).
+// Por debajo de la primera escala el rango es 1 a (primera − 1): el precio base también es una escala.
+export const describeAppliedTier = (priceTiers: PriceTierInput[], quantity: number): {minQuantity: number; maxQuantity: number | null} | null =>
+{
+    if (priceTiers.length === 0) return null;
+
+    const tierStarts  = [1, ...priceTiers.map(priceTier => priceTier.minQuantity)].sort((first, second) => first - second);
+    const appliedFrom = tierStarts.filter(tierStart => quantity >= tierStart).at(-1) ?? 1;
+    const nextStart   = tierStarts.find(tierStart => tierStart > appliedFrom);
+    return {minQuantity: appliedFrom, maxQuantity: nextStart ? nextStart - 1 : null};
+};
+
 // La siguiente escala que el cliente podría alcanzar ("lleva 2 más y paga 9.800 c/u")
 export const findNextPriceTier = (priceTiers: PriceTierInput[], quantity: number): PriceTierInput | null =>
 {

@@ -27,10 +27,16 @@ const EDITOR_ROUTES: [HttpMethod, string][] = [
     ['post',   '/api/admin/section'],
     ['patch',  `/api/admin/section/${ANY_ID}`],
     ['delete', `/api/admin/section/${ANY_ID}`],
+    ['patch',  '/api/admin/section/order'],
+    ['get',    '/api/admin/section/rule-preview'],
     ['get',    '/api/admin/whatsapp-order'],
+    ['get',    '/api/admin/whatsapp-order/summary'],
+    ['get',    '/api/admin/whatsapp-order/export'],
+    ['get',    `/api/admin/whatsapp-order/${ANY_ID}`],
     ['patch',  `/api/admin/whatsapp-order/${ANY_ID}/confirm`],
     ['patch',  `/api/admin/whatsapp-order/${ANY_ID}/cancel`],
     ['get',    '/api/dashboard/summary'],
+    ['get',    '/api/dashboard/activity'],
 ];
 
 const ADMIN_ONLY_ROUTES: [HttpMethod, string][] = [

@@ -27,19 +27,26 @@ export class WhatsAppOrderItemEntity implements WhatsAppOrderItem
     quantity:    number;
     unitPrice:   Prisma.Decimal;
     lineTotal:   Prisma.Decimal;
+    basePrice:       Prisma.Decimal | null;
+    tierMinQuantity: number | null;
+    tierMaxQuantity: number | null;
 }
 
 // ─── PANEL ─────────────────────────────────────────────────────────────────────
 // Montos como number (COP) y sin el client id de GA4, que es dato de analítica, no del equipo de ventas.
 
-export class WhatsAppOrderLineEntity implements Pick<WhatsAppOrderItemEntity, 'productId' | 'productName' | 'sku' | 'quantity'>
+export class WhatsAppOrderLineEntity implements Pick<WhatsAppOrderItemEntity, 'productId' | 'productName' | 'sku' | 'quantity' | 'tierMinQuantity' | 'tierMaxQuantity'>
 {
-    productId:   string;
-    productName: string;
-    sku:         string;
-    quantity:    number;
-    unitPrice:   number;
-    lineTotal:   number;
+    productId:       string;
+    productName:     string;
+    sku:             string;
+    quantity:        number;
+    unitPrice:       number;
+    lineTotal:       number;
+    basePrice:       number | null;
+    tierMinQuantity: number | null;
+    tierMaxQuantity: number | null;
+    imageUrl:        string | null;   // foto actual del producto (la del pedido no se guarda)
 }
 
 export class WhatsAppOrderSummaryEntity implements Omit<WhatsAppOrderEntity, 'gaClientId' | 'total'>

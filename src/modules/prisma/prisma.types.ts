@@ -12,6 +12,8 @@ export type ProductWhereInput   = Prisma.ProductWhereInput;
 export type ProductOrderByInput = Prisma.ProductOrderByWithRelationInput;
 export type ProductInclude      = Prisma.ProductInclude;
 export type ProductPayload<Include extends ProductInclude> = Prisma.ProductGetPayload<{include: Include}>;
+export type WhatsAppOrderInclude = Prisma.WhatsAppOrderInclude;
+export type WhatsAppOrderPayload<Include extends WhatsAppOrderInclude> = Prisma.WhatsAppOrderGetPayload<{include: Include}>;
 
 // Error conocido de la base (P2002 único, P2025 no encontrado...): lo traduce PrismaClientExceptionFilter
 export const KnownDatabaseError = Prisma.PrismaClientKnownRequestError;

@@ -9,6 +9,8 @@ export interface QuotedLine
     quantity:    number;
     unitPrice:   number;
     lineTotal:   number;
+    basePrice:   number;          // precio de 1 unidad ese día: de ahí sale el ahorro por volumen
+    appliedTier: {minQuantity: number; maxQuantity: number | null} | null;
     stock:       number;
     // "Lleva N más y paga X c/u": el carrito lo muestra para empujar la siguiente escala
     nextTier:    PriceTierInput | null;

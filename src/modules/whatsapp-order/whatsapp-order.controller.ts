@@ -54,6 +54,32 @@ export class WhatsAppOrderController
     }
 
     @Roles(UserRole.EDITOR)
+    @Get('admin/whatsapp-order/summary')
+    @ApiOperation({summary: 'Conteos por estado para las pestañas del panel'})
+    async summary()
+    {
+        return this.whatsAppOrderService.summary();
+    }
+
+    @Roles(UserRole.EDITOR)
+    @Throttle({default: {limit: 10, ttl: 60_000}})
+    @Get('admin/whatsapp-order/export')
+    @ApiOperation({summary: 'CSV de los pedidos (separador ";", con BOM para Excel)'})
+    async exportCsv(@Query() filters: WhatsAppOrderFiltersDto, @CurrentUser('userId') actorUserId: string)
+    {
+        return this.whatsAppOrderService.exportCsv(filters, actorUserId);
+    }
+
+    @Roles(UserRole.EDITOR)
+    @Get('admin/whatsapp-order/:id')
+    @ApiOperation({summary: 'Detalle de un pedido'})
+    @ApiErrorCodes(ErrorCode.ORDER_001)
+    async findOne(@Param('id', ParseUUIDPipe) orderId: string)
+    {
+        return this.whatsAppOrderService.findOne(orderId);
+    }
+
+    @Roles(UserRole.EDITOR)
     @Patch('admin/whatsapp-order/:id/confirm')
     @ApiOperation({summary: 'Confirmar la venta: descuenta stock y la reporta a GA4'})
     @ApiErrorCodes(ErrorCode.ORDER_001, ErrorCode.ORDER_002, ErrorCode.STOCK_001)

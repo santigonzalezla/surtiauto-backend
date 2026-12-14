@@ -119,6 +119,20 @@ describe('pedido por WhatsApp', () =>
         });
     });
 
+    describe('lo más pedido', () =>
+    {
+        it('incluye lo pedido por WhatsApp y nunca pasa de 24 productos', async () =>
+        {
+            await createOrder({items: [{productId: tieredProduct.id, quantity: 30}]});
+
+            const response = await testApp.api().get('/api/product/top-ordered');
+
+            expect(response.status).toBe(200);
+            expect(response.body.length).toBeLessThanOrEqual(24);
+            expect(response.body.map((productCard: {id: string}) => productCard.id)).toContain(tieredProduct.id);
+        });
+    });
+
     describe('panel', () =>
     {
         const createOrderFor = async (productId: string, quantity: number): Promise<string> =>
@@ -169,6 +183,41 @@ describe('pedido por WhatsApp', () =>
             expect((await asEditor('patch', `/api/admin/whatsapp-order/${orderId}/cancel`)).status).toBe(200);
             expect((await testApp.prisma.product.findUniqueOrThrow({where: {id: product.id}})).stock).toBe(10);
             expectApiError(await asEditor('patch', `/api/admin/whatsapp-order/${orderId}/confirm`), 409, 'ORDER_002');
+        });
+
+        it('cada línea guarda la escala aplicada y el precio base, para mostrar el ahorro', async () =>
+        {
+            await createOrderFor(tieredProduct.id, 7);
+            const response  = await asEditor('get', '/api/admin/whatsapp-order?status=SENT&limit=1');
+            const orderLine = response.body.data[0].items[0];
+
+            expect(orderLine).toMatchObject({quantity: 7, unitPrice: 16_200, basePrice: 18_000, tierMinQuantity: 6, tierMaxQuantity: 11});
+            expect(orderLine).toHaveProperty('imageUrl');
+        });
+
+        it('el detalle de un pedido trae sus líneas; uno inexistente responde ORDER_001', async () =>
+        {
+            const orderId  = await createOrderFor(tieredProduct.id, 2);
+            const response = await asEditor('get', `/api/admin/whatsapp-order/${orderId}`);
+
+            expect(response.status).toBe(200);
+            expect(response.body).toMatchObject({id: orderId, status: 'SENT', itemCount: 2});
+            expect(response.body).not.toHaveProperty('gaClientId');
+            expectApiError(await asEditor('get', `/api/admin/whatsapp-order/${MISSING_PRODUCT_ID}`), 404, 'ORDER_001');
+        });
+
+        it('el resumen cuenta por estado y el CSV trae una fila por pedido', async () =>
+        {
+            const summary = await asEditor('get', '/api/admin/whatsapp-order/summary');
+            expect(summary.status).toBe(200);
+            expect(summary.body.total).toBe(summary.body.pending + summary.body.confirmed + summary.body.cancelled);
+            expect(summary.body.pending).toBe(await testApp.prisma.whatsAppOrder.count({where: {status: 'SENT'}}));
+
+            const exported = await asEditor('get', '/api/admin/whatsapp-order/export?status=SENT');
+            expect(exported.status).toBe(200);
+            expect(exported.body.fileName).toMatch(/^pedidos-surtiauto-\d{4}-\d{2}-\d{2}\.csv$/);
+            expect(exported.body.content.split('\r\n')).toHaveLength(summary.body.pending + 1);
+            expect(exported.body.rowCount).toBe(summary.body.pending);
         });
 
         it('un pedido inexistente responde ORDER_001', async () =>

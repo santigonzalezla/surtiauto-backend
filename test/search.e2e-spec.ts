@@ -29,6 +29,8 @@ describe('búsqueda', () =>
 
     it('una búsqueda sin resultados queda registrada y aparece en el dashboard', async () =>
     {
+        // Los términos de corridas anteriores también suman 3 y empatarían en el top 10: se limpian
+        await testApp.prisma.searchLog.deleteMany({where: {normalizedTerm: {startsWith: 'zzrepuesto'}}});
         const missingTerm = `zzrepuesto${uniqueSuffix().toLowerCase()}`;
         const responses   = [await search(missingTerm), await search(missingTerm), await search(missingTerm)];
 
@@ -37,7 +39,7 @@ describe('búsqueda', () =>
         await vi.waitFor(async () =>
             expect(await testApp.prisma.searchLog.count({where: {normalizedTerm: missingTerm, resultCount: 0}})).toBe(3));
 
-        // 3 búsquedas lo ponen por encima de los términos de corridas anteriores (1 c/u) en el top 10 del dashboard
+        // 3 búsquedas lo ponen en el top 10 del dashboard
         const editorToken = await loginAs(testApp, 'editor');
         const dashboard   = await testApp.api().get('/api/dashboard/summary').set('Authorization', bearer(editorToken));
         expect(dashboard.body.topMissingSearches).toEqual(expect.arrayContaining([{term: missingTerm, count: 3}]));

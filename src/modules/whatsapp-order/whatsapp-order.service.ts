@@ -1,5 +1,6 @@
 import {HttpException, Injectable, Logger} from '@nestjs/common';
 import {PrismaService} from '../prisma/prisma.service.js';
+import type {WhatsAppOrderInclude, WhatsAppOrderPayload} from '../prisma/prisma.types.js';
 import {AuditLogService} from '../audit-log/audit-log.service.js';
 import {RevalidationService} from '../../utils/revalidation/revalidation.service.js';
 import {Ga4MeasurementService} from '../../utils/analytics/ga4-measurement.service.js';
@@ -12,9 +13,39 @@ import {buildOrderMessage, buildWhatsAppUrl} from './whatsapp-message.util.js';
 import {CreateWhatsAppOrderDto} from './dto/create-whatsapp-order.dto.js';
 import {WhatsAppOrderFiltersDto} from './dto/whatsapp-order-filters.dto.js';
 import {WhatsAppOrderStatus, type WhatsAppOrderSummaryEntity} from './entities/whatsapp-order.entity.js';
+import {buildOrdersCsv} from './order-csv.util.js';
+import type {OrderInboxSummary} from '../../interfaces/OrderInboxSummary.js';
+import type {OrderCsvExport} from '../../interfaces/OrderCsvExport.js';
 import type {CreatedOrder, OrderQuote} from '../../interfaces/OrderQuote.js';
 
-const ORDER_LIST_INCLUDE = {items: {select: {productId: true, productName: true, sku: true, quantity: true, unitPrice: true, lineTotal: true}}} as const;
+const ORDER_LIST_INCLUDE = {
+    items: {
+        select: {
+            productId: true, productName: true, sku: true, quantity: true, unitPrice: true, lineTotal: true,
+            basePrice: true, tierMinQuantity: true, tierMaxQuantity: true,
+            product:   {select: {images: {select: {url: true}, orderBy: {sortOrder: 'asc'}, take: 1}}},
+        },
+    },
+} as const satisfies WhatsAppOrderInclude;
+
+// Ventana del subtítulo "N pedidos en 14 días" y tope de filas del CSV
+const RECENT_DAYS      = 14;
+const EXPORT_MAX_ROWS  = 5_000;
+
+type OrderWithLines = WhatsAppOrderPayload<typeof ORDER_LIST_INCLUDE>;
+
+// Montos a number, sin el client id de GA4 y con la foto actual de cada producto
+const toOrderSummary = ({gaClientId: _gaClientId, ...order}: OrderWithLines): WhatsAppOrderSummaryEntity => ({
+    ...order,
+    total: Number(order.total),
+    items: order.items.map(({product, ...orderItem}) => ({
+        ...orderItem,
+        unitPrice: Number(orderItem.unitPrice),
+        lineTotal: Number(orderItem.lineTotal),
+        basePrice: orderItem.basePrice === null ? null : Number(orderItem.basePrice),
+        imageUrl:  product.images[0]?.url ?? null,
+    })),
+});
 
 // Pedido por WhatsApp: se guarda un registro (con snapshot de precios) y se abre el chat con el mensaje.
 // La venta se cierra en WhatsApp; el equipo la confirma en el panel y ahí baja el stock.
@@ -68,6 +99,9 @@ export class WhatsAppOrderService
                             quantity:    quotedLine.quantity,
                             unitPrice:   quotedLine.unitPrice,
                             lineTotal:   quotedLine.lineTotal,
+                            basePrice:       quotedLine.basePrice,
+                            tierMinQuantity: quotedLine.appliedTier?.minQuantity,
+                            tierMaxQuantity: quotedLine.appliedTier?.maxQuantity,
                         })),
                     },
                 },
@@ -101,16 +135,87 @@ export class WhatsAppOrderService
                 this.prisma.whatsAppOrder.count({where}),
             ]);
 
-            const data = orders.map(({gaClientId: _gaClientId, ...order}) => ({
-                ...order,
-                total: Number(order.total),
-                items: order.items.map(orderItem => ({...orderItem, unitPrice: Number(orderItem.unitPrice), lineTotal: Number(orderItem.lineTotal)})),
-            }));
-            return {data, total, page, limit};
+            return {data: orders.map(toOrderSummary), total, page, limit};
         }
         catch (error)
         {
             this.logger.error('findAll → failed', error as Error);
+            throw new BusinessException(ErrorCode.SRV_000);
+        }
+    }
+
+    // Un pedido suelto: el dashboard enlaza a pedidos que pueden no estar en la pestaña abierta
+    async findOne(orderId: string): Promise<WhatsAppOrderSummaryEntity>
+    {
+        try
+        {
+            const order = await this.prisma.whatsAppOrder.findUnique({where: {id: orderId}, include: ORDER_LIST_INCLUDE});
+            if (!order) throw new BusinessException(ErrorCode.ORDER_001);
+            return toOrderSummary(order);
+        }
+        catch (error)
+        {
+            if (error instanceof HttpException) throw error;
+            this.logger.error(`findOne → failed id=${orderId}`, error as Error);
+            throw new BusinessException(ErrorCode.SRV_000);
+        }
+    }
+
+    // Conteos para las pestañas: un solo groupBy más el conteo de los últimos días
+    async summary(): Promise<OrderInboxSummary>
+    {
+        try
+        {
+            const recentSince = new Date(Date.now() - RECENT_DAYS * 24 * 60 * 60 * 1000);
+            const [countsByStatus, recentCount] = await this.prisma.$transaction([
+                this.prisma.whatsAppOrder.groupBy({by: ['status'], _count: {_all: true}, orderBy: {status: 'asc'}}),
+                this.prisma.whatsAppOrder.count({where: {createdAt: {gte: recentSince}}}),
+            ]);
+
+            const countOf = (status: WhatsAppOrderStatus): number =>
+            {
+                const statusGroup = countsByStatus.find(group => group.status === status);
+                return typeof statusGroup?._count === 'object' ? (statusGroup._count._all ?? 0) : 0;
+            };
+            const pending   = countOf(WhatsAppOrderStatus.SENT);
+            const confirmed = countOf(WhatsAppOrderStatus.CONFIRMED);
+            const cancelled = countOf(WhatsAppOrderStatus.CANCELLED);
+
+            return {pending, confirmed, cancelled, total: pending + confirmed + cancelled, recentDays: RECENT_DAYS, recentCount};
+        }
+        catch (error)
+        {
+            this.logger.error('summary → failed', error as Error);
+            throw new BusinessException(ErrorCode.SRV_000);
+        }
+    }
+
+    // CSV de los pedidos (del filtro actual), más recientes primero
+    async exportCsv(filters: WhatsAppOrderFiltersDto, actorUserId: string): Promise<OrderCsvExport>
+    {
+        try
+        {
+            const orders = await this.prisma.whatsAppOrder.findMany({
+                where:   filters.status ? {status: filters.status} : {},
+                orderBy: {createdAt: 'desc'},
+                take:    EXPORT_MAX_ROWS,
+                include: {items: {select: {productName: true, sku: true, quantity: true, unitPrice: true}}},
+            });
+
+            const content = buildOrdersCsv(orders.map(order => ({
+                ...order,
+                total: Number(order.total),
+                items: order.items.map(orderItem => ({...orderItem, unitPrice: Number(orderItem.unitPrice)})),
+            })));
+
+            await this.auditLogService.record(actorUserId, 'whatsapp-order.export', 'WhatsAppOrder', filters.status ?? 'ALL');
+            const today = new Date().toISOString().slice(0, 10);
+            this.logger.log(`exportCsv → success rows=${orders.length}`);
+            return {fileName: `pedidos-surtiauto-${today}.csv`, content, rowCount: orders.length};
+        }
+        catch (error)
+        {
+            this.logger.error('exportCsv → failed', error as Error);
             throw new BusinessException(ErrorCode.SRV_000);
         }
     }

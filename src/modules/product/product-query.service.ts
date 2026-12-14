@@ -11,7 +11,9 @@ import {SearchService} from '../search/search.service.js';
 import {normalizeSearchTerm} from '../search/search-term.util.js';
 import type {ProductWhereInput} from '../prisma/prisma.types.js';
 
-const FEATURED_LIMIT = 12;
+const FEATURED_LIMIT    = 12;
+const TOP_ORDERED_LIMIT = 24;
+const TOP_ORDERED_DAYS  = 90;   // ventana de pedidos que cuenta para "lo más pedido"
 
 // Solo se registra la búsqueda tal como la escribió la persona (con o sin categoría):
 // cargar más, ordenar o filtrar los resultados no es una búsqueda nueva
@@ -163,6 +165,45 @@ export class ProductQueryService
         catch (error)
         {
             this.logger.error('findSitemapEntries → failed', error as Error);
+            throw new BusinessException(ErrorCode.SRV_000);
+        }
+    }
+
+    // "Lo más pedido": unidades pedidas por WhatsApp (sin cancelados) en los últimos 90 días.
+    // Mientras no haya pedidos se completa con los destacados, para que el bloque nunca salga vacío.
+    async findTopOrdered(): Promise<ProductCardEntity[]>
+    {
+        try
+        {
+            const since         = new Date(Date.now() - TOP_ORDERED_DAYS * 24 * 60 * 60 * 1000);
+            const orderedTotals = await this.prisma.whatsAppOrderItem.groupBy({
+                by:      ['productId'],
+                where:   {order: {status: {not: 'CANCELLED'}, createdAt: {gte: since}}, product: PUBLISHED_LIVE},
+                _sum:    {quantity: true},
+                orderBy: {_sum: {quantity: 'desc'}},
+                take:    TOP_ORDERED_LIMIT,
+            });
+
+            const orderedIds      = orderedTotals.map(orderedTotal => orderedTotal.productId);
+            const orderedProducts = await this.prisma.product.findMany({where: {...PUBLISHED_LIVE, id: {in: orderedIds}}, include: PRODUCT_CARD_INCLUDE});
+            const rankById        = new Map(orderedIds.map((productId, rank) => [productId, rank]));
+            orderedProducts.sort((firstProduct, secondProduct) => rankById.get(firstProduct.id)! - rankById.get(secondProduct.id)!);
+
+            const missingCount    = TOP_ORDERED_LIMIT - orderedProducts.length;
+            const fillerProducts  = missingCount > 0
+                ? await this.prisma.product.findMany({
+                    where:   {...PUBLISHED_LIVE, id: {notIn: orderedIds}, stock: {gt: 0}},
+                    orderBy: [{isFeatured: 'desc'}, {sortOrder: 'asc'}, {createdAt: 'desc'}],
+                    take:    missingCount,
+                    include: PRODUCT_CARD_INCLUDE,
+                })
+                : [];
+
+            return [...orderedProducts, ...fillerProducts].map(toProductCard);
+        }
+        catch (error)
+        {
+            this.logger.error('findTopOrdered → failed', error as Error);
             throw new BusinessException(ErrorCode.SRV_000);
         }
     }

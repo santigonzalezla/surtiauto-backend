@@ -343,6 +343,10 @@ model WhatsAppOrderItem {
   quantity    Int     @map("NUM_QUANTITY_WHATSAPP_ORDER_ITEM")
   unitPrice   Decimal @map("DEC_UNIT_PRICE_WHATSAPP_ORDER_ITEM") @db.Decimal(12, 0)
   lineTotal   Decimal @map("DEC_LINE_TOTAL_WHATSAPP_ORDER_ITEM") @db.Decimal(12, 0)
+  // Snapshot de la escala aplicada (null en pedidos anteriores a guardarla o en productos sin escalas)
+  basePrice       Decimal? @map("DEC_BASE_PRICE_WHATSAPP_ORDER_ITEM") @db.Decimal(12, 0)
+  tierMinQuantity Int?     @map("NUM_TIER_MIN_QUANTITY_WHATSAPP_ORDER_ITEM")
+  tierMaxQuantity Int?     @map("NUM_TIER_MAX_QUANTITY_WHATSAPP_ORDER_ITEM")
 
   order   WhatsAppOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product       @relation(fields: [productId], references: [id])

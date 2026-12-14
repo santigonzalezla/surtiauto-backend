@@ -10,7 +10,7 @@ describe('whatsapp-message.util', () =>
     it('arma el mensaje con líneas, total y nota', () =>
     {
         const message = buildOrderMessage(42, [{productName: 'Filtro', sku: 'FIL-1', quantity: 6, unitPrice: 10_500, lineTotal: 63_000}], 63_000, 'Envío a Bogotá');
-        expect(message).toContain('#42');
+        expect(message).toContain('#SA-42');
         expect(message).toContain('6 x Filtro (FIL-1)');
         expect(message).toContain('Nota: Envío a Bogotá');
     });

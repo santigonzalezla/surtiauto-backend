@@ -2,7 +2,7 @@ import {Injectable} from '@nestjs/common';
 import {PrismaService} from '../prisma/prisma.service.js';
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
-import {findNextPriceTier, resolveUnitPrice} from '../product/price-tier.util.js';
+import {describeAppliedTier, findNextPriceTier, resolveUnitPrice} from '../product/price-tier.util.js';
 import type {OrderItemDto} from './dto/order-item.dto.js';
 import {ProductStatus} from '../product/entities/product.entity.js';
 import type {OrderQuote} from '../../interfaces/OrderQuote.js';
@@ -41,6 +41,8 @@ export class OrderPricingService
                 quantity:    orderItem.quantity,
                 unitPrice,
                 lineTotal:   unitPrice * orderItem.quantity,
+                basePrice:   Number(product.basePrice),
+                appliedTier: describeAppliedTier(priceTiers, orderItem.quantity),
                 stock:       product.stock,
                 nextTier:    findNextPriceTier(priceTiers, orderItem.quantity),
             };

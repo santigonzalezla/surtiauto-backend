@@ -12,7 +12,7 @@ export const buildOrderMessage = (orderNumber: number, orderLines: OrderMessageL
         `• ${orderLine.quantity} x ${orderLine.productName} (${orderLine.sku}) · ${formatCop(orderLine.unitPrice)} c/u = ${formatCop(orderLine.lineTotal)}`);
 
     return [
-        `Hola, quiero hacer este pedido (#${orderNumber}):`,
+        `Hola, quiero hacer este pedido (#SA-${orderNumber}):`,
         '',
         ...lineTexts,
         '',
