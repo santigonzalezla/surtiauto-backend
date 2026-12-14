@@ -49,6 +49,11 @@ enum SectionType {
   LAST_UNITS // últimas unidades (solo con stock real)
   SHOP_BY_SIZE // compra por medida
   BANNER
+  // Bloques propios de la página: existen una sola vez, se crean en la migración y no se borran
+  CATALOG // vista previa del catálogo (fija: no se oculta)
+  TOP_ORDERED // lo más pedido por WhatsApp (automática)
+  BULK_SHOWCASE // "Surte tu negocio": pedido de ejemplo con escalas
+  CATEGORIES // compra por categoría + ayuda
 }
 
 // ─── USUARIOS Y SESIÓN ─────────────────────────────────────────────────────────
