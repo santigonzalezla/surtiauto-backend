@@ -1,5 +1,4 @@
 import {Injectable} from '@nestjs/common';
-import {PrismaService} from '../prisma/prisma.service.js';
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import {normalizeAttributeValue} from '../category/attribute-value.util.js';
@@ -10,8 +9,6 @@ import type {TransactionClient} from '../prisma/prisma.types.js';
 @Injectable()
 export class ProductAttributeService
 {
-    constructor(private readonly prisma: PrismaService) {}
-
     // Reemplaza todos los valores del producto. Un valor vacío significa "sin valor".
     async replaceValues(transaction: TransactionClient, productId: string, categoryId: string, attributeInputs: AttributeValueInputDto[]): Promise<void>
     {
