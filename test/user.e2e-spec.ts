@@ -113,12 +113,13 @@ describe('usuarios del panel', () =>
         it('el enlace muestra a quién es, fija la contraseña una sola vez y la persona entra', async () =>
         {
             const {email, token} = await invite();
-            const api = () => testApp.api().set('X-Forwarded-For', nextClientIp());
+            // El header va después de elegir el método: supertest no tiene .set() antes de .post()
+            const postPublic = (path: string) => testApp.api().post(path).set('X-Forwarded-For', nextClientIp());
 
-            expect((await api().post('/api/auth/invitation/check').send({token})).body).toEqual({email, firstName: 'Luis'});
-            expect((await api().post('/api/auth/invitation/accept').send({token, password: 'clave-propia-2026'})).status).toBe(200);
+            expect((await postPublic('/api/auth/invitation/check').send({token})).body).toEqual({email: email.toLowerCase(), firstName: 'Luis'});   // el DTO guarda el correo en minúsculas
+            expect((await postPublic('/api/auth/invitation/accept').send({token, password: 'clave-propia-2026'})).status).toBe(200);
             expect((await login(email, 'clave-propia-2026')).status).toBe(200);
-            expectApiError(await api().post('/api/auth/invitation/accept').send({token, password: 'otra-clave-2026'}), 410, 'INVITE_001');
+            expectApiError(await postPublic('/api/auth/invitation/accept').send({token, password: 'otra-clave-2026'}), 410, 'INVITE_001');
         });
 
         it('reenviar invalida el enlace anterior; quien ya ingresó responde USER_003', async () =>
