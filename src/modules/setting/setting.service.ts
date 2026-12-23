@@ -5,9 +5,12 @@ import {RevalidationService} from '../../utils/revalidation/revalidation.service
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import {SETTING_KEYS, type SettingKey} from './setting-keys.js';
+import {buildDefaultWhatsAppSettings} from './setting-defaults.js';
+import {validateSettingValue} from './setting-value.util.js';
 import type {InputJsonValue} from '../prisma/prisma.types.js';
 import type {SettingEntity} from './entities/setting.entity.js';
 import type {PublicSettings} from '../../interfaces/PublicSettings.js';
+import type {WhatsAppSettings} from '../../interfaces/WhatsAppSettings.js';
 
 @Injectable()
 export class SettingService
@@ -20,13 +23,15 @@ export class SettingService
         private readonly revalidationService: RevalidationService,
     ) {}
 
-    // Devuelve {storeInfo: {...}, socialLinks: {...}}; las claves sin guardar no aparecen
+    // Devuelve {storeInfo: {...}, socialLinks: {...}}; las claves sin guardar no aparecen,
+    // salvo whatsapp, que siempre viene completo (con los valores por defecto) porque la tienda lo necesita
     async findAll(): Promise<PublicSettings>
     {
         try
         {
-            const settings = await this.prisma.setting.findMany({where: {key: {in: [...SETTING_KEYS]}}});
-            return Object.fromEntries(settings.map(setting => [setting.key, setting.value]));
+            const settings       = await this.prisma.setting.findMany({where: {key: {in: [...SETTING_KEYS]}}});
+            const storedSettings = Object.fromEntries(settings.map(setting => [setting.key, setting.value])) as PublicSettings;
+            return {...storedSettings, whatsapp: this.withWhatsAppDefaults(storedSettings.whatsapp)};
         }
         catch (error)
         {
@@ -41,7 +46,7 @@ export class SettingService
         {
             if (!this.isSettingKey(key)) throw new BusinessException(ErrorCode.DATA_001);
 
-            const jsonValue = value as InputJsonValue;
+            const jsonValue = await validateSettingValue(key, value) as InputJsonValue;
             const setting   = await this.prisma.setting.upsert({
                 where:  {key},
                 create: {key, value: jsonValue},
@@ -59,6 +64,22 @@ export class SettingService
             this.logger.error(`update → failed key=${key}`, error as Error);
             throw new BusinessException(ErrorCode.SRV_000);
         }
+    }
+
+    // Número y plantillas con los que se arma el pedido (WhatsAppOrderService)
+    async findWhatsAppSettings(): Promise<WhatsAppSettings>
+    {
+        const storedSetting = await this.prisma.setting.findUnique({where: {key: 'whatsapp'}, select: {value: true}});
+        return this.withWhatsAppDefaults(storedSetting?.value);
+    }
+
+    // ─── HELPERS ─────────────────────────────────────────────────────────────────
+
+    // Lo guardado ya pasó la validación completa; los valores por defecto cubren un entorno sin configurar
+    private withWhatsAppDefaults(storedValue: unknown): WhatsAppSettings
+    {
+        const isStored = Boolean(storedValue) && typeof storedValue === 'object';
+        return isStored ? {...buildDefaultWhatsAppSettings(), ...(storedValue as Partial<WhatsAppSettings>)} : buildDefaultWhatsAppSettings();
     }
 
     private isSettingKey(key: string): key is SettingKey

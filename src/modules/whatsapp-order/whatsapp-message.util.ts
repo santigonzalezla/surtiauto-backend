@@ -6,19 +6,31 @@ const copFormatter = new Intl.NumberFormat('es-CO', {style: 'currency', currency
 
 export const formatCop = (amount: number): string => copFormatter.format(amount).replace(/ /g, ' ');
 
-export const buildOrderMessage = (orderNumber: number, orderLines: OrderMessageLine[], total: number, customerNote?: string | null): string =>
+interface OrderMessageData
 {
-    const lineTexts = orderLines.map(orderLine =>
-        `• ${orderLine.quantity} x ${orderLine.productName} (${orderLine.sku}) · ${formatCop(orderLine.unitPrice)} c/u = ${formatCop(orderLine.lineTotal)}`);
+    orderNumber:   number;
+    orderLines:    OrderMessageLine[];
+    total:         number;
+    customerNote?: string | null;
+}
 
-    return [
-        `Hola, quiero hacer este pedido (#SA-${orderNumber}):`,
-        '',
-        ...lineTexts,
-        '',
-        `Total: ${formatCop(total)}`,
-        ...(customerNote ? ['', `Nota: ${customerNote}`] : []),
-    ].join('\n');
+// Llena la plantilla que edita el admin ({items} {total} {pedido} {nota}). Sin nota, la línea que la lleva
+// se quita entera ("Nota: {nota}" no queda colgando) y se compactan los renglones vacíos que sobren.
+export const buildOrderMessage = (template: string, {orderNumber, orderLines, total, customerNote}: OrderMessageData): string =>
+{
+    const itemsText = orderLines
+        .map(orderLine => `• ${orderLine.quantity} x ${orderLine.productName} (${orderLine.sku}) · ${formatCop(orderLine.unitPrice)} c/u = ${formatCop(orderLine.lineTotal)}`)
+        .join('\n');
+
+    const templateLines = customerNote ? template.split('\n') : template.split('\n').filter(templateLine => !templateLine.includes('{nota}'));
+
+    return templateLines.join('\n')
+        .replaceAll('{items}', itemsText)
+        .replaceAll('{total}', formatCop(total))
+        .replaceAll('{pedido}', `SA-${orderNumber}`)
+        .replaceAll('{nota}', customerNote ?? '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
 };
 
 export const buildWhatsAppUrl = (whatsappNumber: string, message: string): string =>

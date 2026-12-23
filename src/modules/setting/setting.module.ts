@@ -5,5 +5,6 @@ import {SettingService} from './setting.service.js';
 @Module({
     controllers: [SettingController],
     providers:   [SettingService],
+    exports:     [SettingService],
 })
 export class SettingModule {}

@@ -13,7 +13,7 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
 };
 
 // Aplana los errores anidados (escalas de precio, imágenes...) a "priceTiers.0.unitPrice"
-const flattenValidationErrors = (validationErrors: ValidationError[], parentPath = ''): FieldError[] =>
+export const flattenValidationErrors = (validationErrors: ValidationError[], parentPath = ''): FieldError[] =>
     validationErrors.flatMap(validationError =>
     {
         const fieldPath   = parentPath ? `${parentPath}.${validationError.property}` : validationError.property;

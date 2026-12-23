@@ -34,6 +34,74 @@ describe('contenido del sitio', () =>
             const response = await testApp.api().patch('/api/setting/jwtSecret').set('Authorization', bearer(adminToken)).send({value: {text: 'x'}});
             expectApiError(response, 404, 'DATA_001');
         });
+
+        describe('valor de cada clave', () =>
+        {
+            const saveSetting = (key: string, value: Record<string, unknown>) =>
+                testApp.api().patch(`/api/setting/${key}`).set('Authorization', bearer(adminToken)).send({value});
+            const fieldsWithError = (response: {body: {errors?: {field: string}[]}}) => (response.body.errors ?? []).map(fieldError => fieldError.field).sort();
+
+            const validWhatsApp = {
+                number:           '573001112233',
+                schedule:         {days: [1, 2, 3, 4, 5], opensAt: '07:30', closesAt: '17:00'},
+                orderTemplate:    'Pedido {pedido}\n{items}\nTotal estimado: {total}\nNota: {nota}',
+                helpTemplate:     'Hola, busco la referencia de {producto}',
+                afterHoursNotice: {isActive: true, text: 'Te respondemos mañana a las 7:30 a. m.'},
+            };
+
+            // Las demás suites usan la configuración por defecto
+            afterAll(async () => { await testApp.prisma.setting.deleteMany({where: {key: {in: ['whatsapp', 'storeInfo', 'socialLinks']}}}); });
+
+            it('sin guardar, la tienda recibe WhatsApp con los valores por defecto', async () =>
+            {
+                await testApp.prisma.setting.deleteMany({where: {key: 'whatsapp'}});
+                const publicSettings = await testApp.api().get('/api/setting');
+
+                expect(publicSettings.body.whatsapp).toMatchObject({number: '573001112233', schedule: {days: [1, 2, 3, 4, 5, 6]}, afterHoursNotice: {isActive: false}});
+                expect(publicSettings.body.whatsapp.orderTemplate).toContain('{items}');
+            });
+
+            it('rechaza un número sin indicativo, una plantilla sin {items}, horas mal escritas y campos extra', async () =>
+            {
+                const response = await saveSetting('whatsapp', {
+                    ...validWhatsApp,
+                    number:        '3001112233',
+                    orderTemplate: 'Hola, quiero hacer un pedido por {total}',
+                    schedule:      {days: [1, 8], opensAt: '8am', closesAt: '17:00'},
+                    apiKey:        'secreto',
+                });
+
+                expectApiError(response, 400, 'VAL_001');
+                expect(fieldsWithError(response)).toEqual(['value.apiKey', 'value.number', 'value.orderTemplate', 'value.schedule.days', 'value.schedule.opensAt']);
+            });
+
+            it('el pedido usa el número y la plantilla guardados', async () =>
+            {
+                expect((await saveSetting('whatsapp', {...validWhatsApp, number: '573109998877'})).status).toBe(200);
+                const product = await createPublishedProduct(testApp, editorToken, await findCategoryId(testApp, 'frenos'));
+
+                const order       = await testApp.api().post('/api/whatsapp-order').set('X-Forwarded-For', nextClientIp()).send({items: [{productId: product.id, quantity: 1}]});
+                const whatsappUrl = new URL(order.body.whatsappUrl);
+                const message     = whatsappUrl.searchParams.get('text') ?? '';
+
+                expect(whatsappUrl.pathname).toBe('/573109998877');
+                expect(message.startsWith(`Pedido SA-${order.body.orderNumber}\n• 1 x `)).toBe(true);
+                expect(message).toContain('Total estimado:');
+                expect(message).not.toContain('Nota');   // sin nota, su línea se quita
+            });
+
+            it('valida los datos legales y las redes', async () =>
+            {
+                const storeInfo = await saveSetting('storeInfo', {name: 'Surtiauto', taxId: 'abc', email: 'no-es-correo'});
+                expectApiError(storeInfo, 400, 'VAL_001');
+                expect(fieldsWithError(storeInfo)).toEqual(['value.email', 'value.taxId']);
+
+                const socialLinks = await saveSetting('socialLinks', {instagram: 'javascript:alert(1)', facebook: 'https://facebook.com/surtiauto'});
+                expect(fieldsWithError(socialLinks)).toEqual(['value.instagram']);
+
+                expect((await saveSetting('storeInfo', {name: 'Surtiauto', legalName: 'Palermo S.A.S.', taxId: '900.123.456-7', email: 'ventas@surtiauto.co'})).status).toBe(200);
+            });
+        });
     });
 
     describe('secciones del inicio', () =>

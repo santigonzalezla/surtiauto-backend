@@ -4,12 +4,12 @@ import type {WhatsAppOrderInclude, WhatsAppOrderPayload} from '../prisma/prisma.
 import {AuditLogService} from '../audit-log/audit-log.service.js';
 import {RevalidationService} from '../../utils/revalidation/revalidation.service.js';
 import {Ga4MeasurementService} from '../../utils/analytics/ga4-measurement.service.js';
-import {environmentVariables} from '../../config/index.js';
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import type {Paginated} from '../../interfaces/Paginated.js';
 import {OrderPricingService} from './order-pricing.service.js';
 import {buildOrderMessage, buildWhatsAppUrl} from './whatsapp-message.util.js';
+import {SettingService} from '../setting/setting.service.js';
 import {CreateWhatsAppOrderDto} from './dto/create-whatsapp-order.dto.js';
 import {WhatsAppOrderFiltersDto} from './dto/whatsapp-order-filters.dto.js';
 import {WhatsAppOrderStatus, type WhatsAppOrderSummaryEntity} from './entities/whatsapp-order.entity.js';
@@ -60,6 +60,7 @@ export class WhatsAppOrderService
         private readonly ga4MeasurementService: Ga4MeasurementService,
         private readonly auditLogService:       AuditLogService,
         private readonly revalidationService:   RevalidationService,
+        private readonly settingService:        SettingService,
     ) {}
 
     // ─── TIENDA ──────────────────────────────────────────────────────────────────
@@ -108,9 +109,11 @@ export class WhatsAppOrderService
                 select: {id: true, numId: true},
             });
 
-            const message = buildOrderMessage(order.numId, orderQuote.lines, orderQuote.total, dto.customerNote);
+            // Número y plantilla los define el admin en Configuración
+            const whatsapp = await this.settingService.findWhatsAppSettings();
+            const message  = buildOrderMessage(whatsapp.orderTemplate, {orderNumber: order.numId, orderLines: orderQuote.lines, total: orderQuote.total, customerNote: dto.customerNote});
             this.logger.log(`create → success id=${order.id} total=${orderQuote.total}`);
-            return {orderNumber: order.numId, total: orderQuote.total, whatsappUrl: buildWhatsAppUrl(environmentVariables.whatsappNumber, message)};
+            return {orderNumber: order.numId, total: orderQuote.total, whatsappUrl: buildWhatsAppUrl(whatsapp.number, message)};
         }
         catch (error)
         {
