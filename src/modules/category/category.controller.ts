@@ -3,6 +3,7 @@ import {ApiOperation, ApiTags} from '@nestjs/swagger';
 import {CategoryService} from './category.service.js';
 import {CreateCategoryDto} from './dto/create-category.dto.js';
 import {UpdateCategoryDto} from './dto/update-category.dto.js';
+import {ReorderCategoriesDto} from './dto/reorder-categories.dto.js';
 import {Public} from '../auth/decorators/public.decorator.js';
 import {Roles} from '../auth/decorators/roles.decorator.js';
 import {CurrentUser} from '../auth/decorators/current-user.decorator.js';
@@ -52,6 +53,16 @@ export class CategoryController
     async create(@Body() dto: CreateCategoryDto, @CurrentUser('userId') actorUserId: string)
     {
         return this.categoryService.create(dto, actorUserId);
+    }
+
+    // Antes de ':id' para que "order" no se lea como un id
+    @Patch('order')
+    @Roles(UserRole.EDITOR)
+    @ApiOperation({summary: 'Cambiar el orden de las categorías en la tienda (lista completa)'})
+    @ApiErrorCodes(ErrorCode.CAT_003, ErrorCode.VAL_001)
+    async reorder(@Body() dto: ReorderCategoriesDto, @CurrentUser('userId') actorUserId: string)
+    {
+        return this.categoryService.reorder(dto, actorUserId);
     }
 
     @Patch(':id')

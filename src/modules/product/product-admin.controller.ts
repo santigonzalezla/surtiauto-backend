@@ -37,6 +37,13 @@ export class ProductAdminController
         return this.productQueryService.findAdmin(filters);
     }
 
+    @Get('summary')
+    @ApiOperation({summary: 'Conteos del panel: total, publicados, borradores, archivados, sin stock y papelera'})
+    async summary()
+    {
+        return this.productQueryService.summarizeAdmin();
+    }
+
     @Get(':id')
     @ApiOperation({summary: 'Producto completo para editar (con los atributos de su categoría)'})
     @ApiErrorCodes(ErrorCode.PROD_001)
@@ -47,7 +54,7 @@ export class ProductAdminController
 
     @Post()
     @ApiOperation({summary: 'Crear un producto'})
-    @ApiErrorCodes(ErrorCode.CAT_001, ErrorCode.TIER_001, ErrorCode.PROD_002, ErrorCode.PROD_003, ErrorCode.ATTR_001, ErrorCode.ATTR_002, ErrorCode.ATTR_003, ErrorCode.DATA_002, ErrorCode.VAL_001)
+    @ApiErrorCodes(ErrorCode.CAT_001, ErrorCode.TIER_001, ErrorCode.PROD_002, ErrorCode.PROD_003, ErrorCode.ATTR_001, ErrorCode.ATTR_002, ErrorCode.ATTR_003, ErrorCode.PROD_004, ErrorCode.VAL_001)
     async create(@Body() dto: CreateProductDto, @CurrentUser('userId') actorUserId: string)
     {
         return this.productAdminService.create(dto, actorUserId);
@@ -55,7 +62,7 @@ export class ProductAdminController
 
     @Patch(':id')
     @ApiOperation({summary: 'Editar un producto (si cambia el nombre, la URL vieja redirige con 301)'})
-    @ApiErrorCodes(ErrorCode.PROD_001, ErrorCode.CAT_001, ErrorCode.TIER_001, ErrorCode.PROD_002, ErrorCode.PROD_003, ErrorCode.ATTR_001, ErrorCode.ATTR_002, ErrorCode.ATTR_003, ErrorCode.VAL_001)
+    @ApiErrorCodes(ErrorCode.PROD_001, ErrorCode.CAT_001, ErrorCode.TIER_001, ErrorCode.PROD_002, ErrorCode.PROD_003, ErrorCode.PROD_004, ErrorCode.ATTR_001, ErrorCode.ATTR_002, ErrorCode.ATTR_003, ErrorCode.VAL_001)
     async update(@Param('id', ParseUUIDPipe) productId: string, @Body() dto: UpdateProductDto, @CurrentUser('userId') actorUserId: string)
     {
         return this.productAdminService.update(productId, dto, actorUserId);

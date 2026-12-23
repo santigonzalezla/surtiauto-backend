@@ -128,4 +128,10 @@ export class AdminProductFiltersDto extends ProductFiltersDto
     @IsOptional()
     @ApiProperty({description: 'Ver la papelera', required: false})
     inTrash?: boolean;
+
+    @Transform(toBoolean)
+    @IsBoolean()
+    @IsOptional()
+    @ApiProperty({description: 'Solo productos agotados (stock 0)', required: false})
+    outOfStock?: boolean;
 }

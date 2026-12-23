@@ -8,6 +8,7 @@ import {buildPinoOptions} from './common/logging/pino-options.js';
 import {PrismaModule} from './modules/prisma/prisma.module.js';
 import {StorageModule} from './utils/storage/storage.module.js';
 import {RevalidationModule} from './utils/revalidation/revalidation.module.js';
+import {MailModule} from './utils/mail/mail.module.js';
 import {AuthModule} from './modules/auth/auth.module.js';
 import {UserModule} from './modules/user/user.module.js';
 import {CategoryModule} from './modules/category/category.module.js';
@@ -40,6 +41,7 @@ import {MulterExceptionFilter} from './common/filters/multer-exception.filter.js
         PrismaModule,
         StorageModule,
         RevalidationModule,
+        MailModule,
         AuditLogModule,
         HealthModule,
         LogArchiveModule,

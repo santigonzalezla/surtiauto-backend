@@ -70,6 +70,7 @@ export const buildPublicWhere = (filters: ProductFiltersDto, matchingIds?: strin
 export const buildAdminWhere = (filters: AdminProductFiltersDto): ProductWhereInput => ({
     ...buildCatalogWhere(filters),
     ...(filters.status && {status: filters.status}),
+    ...(filters.outOfStock && {stock: 0}),
     deletedAt: filters.inTrash ? {not: null} : null,
     ...(filters.search && {
         OR: [

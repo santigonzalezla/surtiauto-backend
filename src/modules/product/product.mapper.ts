@@ -78,4 +78,5 @@ export const toProductDetail = (product: ProductDetailRecord): ProductDetailEnti
     faqs:             Array.isArray(product.faqs) ? (product.faqs as {question: string; answer: string}[]) : [],
     categoryId:       product.categoryId,
     updatedAt:        product.updatedAt,
+    deletedAt:        product.deletedAt,
 });

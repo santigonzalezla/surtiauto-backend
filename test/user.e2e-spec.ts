@@ -89,6 +89,64 @@ describe('usuarios del panel', () =>
         expectApiError(await asAdmin('patch', '/api/user/00000000-0000-4000-8000-000000000000').send({firstName: 'Nadie'}), 404, 'USER_001');
     });
 
+    describe('invitaciones (MAIL_DRIVER=log en pruebas: el enlace vuelve al panel)', () =>
+    {
+        const tokenFrom = (inviteUrl: string) => new URL(inviteUrl).searchParams.get('token') ?? '';
+        const invite    = async () =>
+        {
+            const email    = `invitado-${uniqueSuffix()}@surtiauto.test`;
+            const response = await asAdmin('post', '/api/user').send({email, firstName: 'Luis', lastName: 'Mora', role: 'EDITOR'});
+            return {email, response, token: tokenFrom(response.body.invitation?.inviteUrl ?? 'http://x')};
+        };
+
+        it('crear sin contraseña invita: queda pendiente y devuelve el enlace porque el correo no salió', async () =>
+        {
+            const {response, token} = await invite();
+
+            expect(response.status).toBe(201);
+            expect(response.body.invitationStatus).toBe('pending');
+            expect(response.body.invitation).toMatchObject({isEmailSent: false});
+            expect(response.body.invitation.inviteUrl).toContain('/admin/activar?token=');
+            expect(await testApp.prisma.userInvitation.count({where: {tokenHash: token}})).toBe(0);   // solo se guarda el hash
+        });
+
+        it('el enlace muestra a quién es, fija la contraseña una sola vez y la persona entra', async () =>
+        {
+            const {email, token} = await invite();
+            const api = () => testApp.api().set('X-Forwarded-For', nextClientIp());
+
+            expect((await api().post('/api/auth/invitation/check').send({token})).body).toEqual({email, firstName: 'Luis'});
+            expect((await api().post('/api/auth/invitation/accept').send({token, password: 'clave-propia-2026'})).status).toBe(200);
+            expect((await login(email, 'clave-propia-2026')).status).toBe(200);
+            expectApiError(await api().post('/api/auth/invitation/accept').send({token, password: 'otra-clave-2026'}), 410, 'INVITE_001');
+        });
+
+        it('reenviar invalida el enlace anterior; quien ya ingresó responde USER_003', async () =>
+        {
+            const {email, response, token} = await invite();
+            const resent = await asAdmin('post', `/api/user/${response.body.id}/invitation`);
+
+            expect(resent.status).toBe(200);
+            expectApiError(await testApp.api().post('/api/auth/invitation/check').set('X-Forwarded-For', nextClientIp()).send({token}), 410, 'INVITE_001');
+
+            await testApp.api().post('/api/auth/invitation/accept').set('X-Forwarded-For', nextClientIp()).send({token: tokenFrom(resent.body.inviteUrl), password: 'clave-propia-2026'});
+            await login(email, 'clave-propia-2026');
+            expectApiError(await asAdmin('post', `/api/user/${response.body.id}/invitation`), 409, 'USER_003');
+        });
+
+        it('un enlace vencido o inventado responde INVITE_001, y uno mal formado VAL_001', async () =>
+        {
+            const {response, token} = await invite();
+            await testApp.prisma.userInvitation.updateMany({where: {userId: response.body.id}, data: {expiresAt: new Date(Date.now() - 1000)}});
+            const check = (value: string) => testApp.api().post('/api/auth/invitation/check').set('X-Forwarded-For', nextClientIp()).send({token: value});
+
+            expectApiError(await check(token), 410, 'INVITE_001');
+            expect((await asAdmin('get', '/api/user')).body.find((user: {id: string}) => user.id === response.body.id).invitationStatus).toBe('expired');
+            expectApiError(await check('A'.repeat(43)), 410, 'INVITE_001');
+            expectApiError(await check('corto'), 400, 'VAL_001');
+        });
+    });
+
     it('registra las acciones en la auditoría', async () =>
     {
         expect(await testApp.prisma.auditLog.count({where: {userId: adminUserId, entityName: 'User'}})).toBeGreaterThan(0);

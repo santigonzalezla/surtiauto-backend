@@ -64,6 +64,29 @@ describe('catálogo', () =>
             expectApiError(response, 409, 'CAT_002');
             expect(response.body.message).toMatch(/tiene \d+ productos/);
         });
+
+        it('cambia el orden con la lista completa y rechaza una lista incompleta (CAT_003)', async () =>
+        {
+            const originalIds = (await asEditor('get', '/api/category/admin')).body.map((category: {id: string}) => category.id) as string[];
+            const reversedIds = [...originalIds].reverse();
+
+            const response = await asEditor('patch', '/api/category/order').send({categoryIds: reversedIds});
+            expect(response.status).toBe(200);
+            expect(response.body.map((category: {id: string}) => category.id)).toEqual(reversedIds);
+
+            expectApiError(await asEditor('patch', '/api/category/order').send({categoryIds: reversedIds.slice(1)}), 400, 'CAT_003');
+            await asEditor('patch', '/api/category/order').send({categoryIds: originalIds});
+        });
+
+        it('la imagen acepta rutas de la tienda o https, rechaza otros esquemas y se puede quitar', async () =>
+        {
+            const category = (await asEditor('post', '/api/category').send({name: `Imagen ${uniqueSuffix()}`})).body;
+
+            expectApiError(await asEditor('patch', `/api/category/${category.id}`).send({imageUrl: 'javascript:alert(1)'}), 400, 'VAL_001');
+            expectApiError(await asEditor('patch', `/api/category/${category.id}`).send({imageUrl: '//otro-sitio.com/a.webp'}), 400, 'VAL_001');
+            expect((await asEditor('patch', `/api/category/${category.id}`).send({imageUrl: '/img/productos/llanta.webp'})).body.imageUrl).toBe('/img/productos/llanta.webp');
+            expect((await asEditor('patch', `/api/category/${category.id}`).send({imageUrl: null})).body.imageUrl).toBeNull();
+        });
     });
 
     // ─── ATRIBUTOS POR CATEGORÍA ─────────────────────────────────────────────────
@@ -153,10 +176,23 @@ describe('catálogo', () =>
             expectApiError(response, 404, 'CAT_001');
         });
 
-        it('un SKU repetido responde DATA_002', async () =>
+        it('un SKU repetido responde PROD_004 con el SKU en el mensaje, sin importar mayúsculas', async () =>
         {
-            const response = await asEditor('post', '/api/admin/product').send(buildProductPayload(tiresCategoryId, {sku: 'LLA-185-65-15'}));
-            expectApiError(response, 409, 'DATA_002');
+            const response = await asEditor('post', '/api/admin/product').send(buildProductPayload(tiresCategoryId, {sku: 'lla-185-65-15'}));
+            expectApiError(response, 409, 'PROD_004');
+            expect(response.body.message).toContain('lla-185-65-15');
+        });
+
+        it('el panel resume el catálogo y filtra los agotados', async () =>
+        {
+            const summary = await asEditor('get', '/api/admin/product/summary');
+            expect(summary.status).toBe(200);
+            expect(summary.body.total).toBe(summary.body.published + summary.body.drafts + summary.body.archived);
+            expect(summary.body.outOfStock).toBe(await testApp.prisma.product.count({where: {deletedAt: null, stock: 0}}));
+
+            const outOfStock = await asEditor('get', '/api/admin/product?outOfStock=true&limit=100');
+            expect(outOfStock.body.total).toBe(summary.body.outOfStock);
+            expect(outOfStock.body.data.every((product: {stock: number}) => product.stock === 0)).toBe(true);
         });
 
         it('limpia el HTML del nombre y conserva solo el formato permitido en la descripción', async () =>

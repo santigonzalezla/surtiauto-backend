@@ -15,6 +15,8 @@ export const TEST_ENVIRONMENT: Record<string, string> = {
     REVALIDATE_SECRET:            'revalidacion-de-pruebas',
     COOKIE_SAMESITE:              'lax',
     COOKIE_DOMAIN:                '',
+    MAIL_DRIVER:                  'log',
+    MAIL_REDIRECT_TO:             '',
     RESEND_API_KEY:               '',
     RESEND_FROM:                  '',
     R2_ACCOUNT_ID:                '',

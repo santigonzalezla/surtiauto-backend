@@ -1,8 +1,9 @@
 import {ApiProperty} from '@nestjs/swagger';
-import {IsEmail, IsEnum, IsString, Matches, MaxLength, MinLength} from 'class-validator';
+import {IsEmail, IsEnum, IsOptional, IsString, MaxLength, MinLength} from 'class-validator';
 import {Transform} from 'class-transformer';
 import {PlainText} from '../../../common/security/sanitize.util.js';
 import {UserRole} from '../entities/user.entity.js';
+import {PanelPassword} from './panel-password.decorator.js';
 
 export class CreateUserDto
 {
@@ -30,10 +31,9 @@ export class CreateUserDto
     @ApiProperty({description: 'Rol en el panel', enum: UserRole})
     role: UserRole;
 
-    @IsString()
-    @MinLength(12, {message: 'La contraseña debe tener al menos 12 caracteres'})
-    @MaxLength(72)
-    @Matches(/(?=.*[A-Za-z])(?=.*\d)/, {message: 'La contraseña debe combinar letras y números'})
-    @ApiProperty({description: 'Contraseña inicial (mínimo 12 caracteres, letras y números)'})
-    password: string;
+    // Sin contraseña, la cuenta se crea con una invitación: la persona la elige desde el enlace del correo
+    @PanelPassword()
+    @IsOptional()
+    @ApiProperty({description: 'Contraseña inicial (mínimo 12 caracteres, letras y números). Sin ella se envía una invitación.', required: false})
+    password?: string;
 }

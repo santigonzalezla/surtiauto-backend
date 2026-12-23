@@ -3,6 +3,7 @@ import {PrismaService} from '../prisma/prisma.service.js';
 import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import type {Paginated} from '../../interfaces/Paginated.js';
+import type {ProductCatalogSummary} from '../../interfaces/ProductCatalogSummary.js';
 import type {AdminProductFiltersDto, ProductFiltersDto} from './dto/product-filters.dto.js';
 import {ProductStatus, type AdminProductCardEntity, type ProductCardEntity, type ProductDetailEntity, type ProductFeedItemEntity, type ProductSitemapEntryEntity} from './entities/product.entity.js';
 import {PRODUCT_CARD_INCLUDE, PRODUCT_DETAIL_INCLUDE, toProductCard, toProductDetail} from './product.mapper.js';
@@ -277,6 +278,29 @@ export class ProductQueryService
         catch (error)
         {
             this.logger.error('findAdmin → failed', error as Error);
+            throw new BusinessException(ErrorCode.SRV_000);
+        }
+    }
+
+    // Conteos del subtítulo y del filtro de estado (sin la papelera, salvo inTrash)
+    async summarizeAdmin(): Promise<ProductCatalogSummary>
+    {
+        try
+        {
+            const liveProducts = {deletedAt: null};
+            const [total, published, drafts, archived, outOfStock, inTrash] = await this.prisma.$transaction([
+                this.prisma.product.count({where: liveProducts}),
+                this.prisma.product.count({where: {...liveProducts, status: ProductStatus.PUBLISHED}}),
+                this.prisma.product.count({where: {...liveProducts, status: ProductStatus.DRAFT}}),
+                this.prisma.product.count({where: {...liveProducts, status: ProductStatus.ARCHIVED}}),
+                this.prisma.product.count({where: {...liveProducts, stock: 0}}),
+                this.prisma.product.count({where: {deletedAt: {not: null}}}),
+            ]);
+            return {total, published, drafts, archived, outOfStock, inTrash};
+        }
+        catch (error)
+        {
+            this.logger.error('summarizeAdmin → failed', error as Error);
             throw new BusinessException(ErrorCode.SRV_000);
         }
     }

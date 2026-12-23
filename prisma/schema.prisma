@@ -76,10 +76,27 @@ model User {
 
   refreshTokens RefreshToken[]
   auditLogs     AuditLog[]
+  invitations   UserInvitation[]
 
   @@index([role])
   @@index([deletedAt])
   @@map("USER")
+}
+
+// Invitación al panel: enlace de un solo uso para que la persona cree su contraseña.
+// Solo se guarda el hash del token; el enlace viaja por correo (o lo copia el administrador).
+model UserInvitation {
+  id        String    @id @default(uuid()) @map("UID_USER_INVITATION")
+  userId    String    @map("UID_USER")
+  tokenHash String    @unique @map("STR_TOKEN_HASH_USER_INVITATION")
+  expiresAt DateTime  @map("DTM_EXPIRES_AT_USER_INVITATION")
+  usedAt    DateTime? @map("DTM_USED_AT_USER_INVITATION")
+  createdAt DateTime  @default(now()) @map("DTM_CREATED_AT")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("USER_INVITATION")
 }
 
 model RefreshToken {

@@ -32,6 +32,15 @@ export class UserController
         return this.userService.create(dto, actorUserId);
     }
 
+    @Post(':id/invitation')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({summary: 'Reenviar la invitación (enlace nuevo; el anterior deja de servir)'})
+    @ApiErrorCodes(ErrorCode.USER_001, ErrorCode.USER_003, ErrorCode.VAL_001)
+    async resendInvitation(@Param('id', ParseUUIDPipe) userId: string, @CurrentUser('userId') actorUserId: string)
+    {
+        return this.userService.resendInvitation(userId, actorUserId);
+    }
+
     @Patch(':id')
     @ApiOperation({summary: 'Editar un usuario del panel (rol, datos, acceso o contraseña)'})
     @ApiErrorCodes(ErrorCode.USER_001, ErrorCode.USER_002, ErrorCode.VAL_001)

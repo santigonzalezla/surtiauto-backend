@@ -36,6 +36,7 @@ export class ProductAdminService
         {
             this.assertPricing(dto.basePrice, dto.compareAtPrice, dto.priceTiers);
             await this.assertCategoryExists(dto.categoryId);
+            await this.assertSkuAvailable(dto.sku);
 
             const {priceTiers, fitments, attributeValues, faqs, ...productData} = dto;
             const slug = await this.buildUniqueSlug(dto.name, dto.sku);
@@ -85,6 +86,7 @@ export class ProductAdminService
 
             const categoryId = dto.categoryId ?? currentProduct.categoryId;
             if (dto.categoryId) await this.assertCategoryExists(dto.categoryId);
+            if (dto.sku && dto.sku !== currentProduct.sku) await this.assertSkuAvailable(dto.sku, productId);
 
             const {priceTiers, fitments, attributeValues, faqs, ...productData} = dto;
             const hasNameChanged = dto.name !== undefined && dto.name !== currentProduct.name;
@@ -191,6 +193,16 @@ export class ProductAdminService
         if (imageCount === 0) throw new BusinessException(ErrorCode.PROD_002);
 
         await this.productAttributeService.assertRequiredComplete(transaction, productId, categoryId);
+    }
+
+    // El SKU es único también contra la papelera: restaurar no puede chocar con otro producto
+    private async assertSkuAvailable(sku: string, ownProductId?: string): Promise<void>
+    {
+        const productWithSku = await this.prisma.product.findFirst({
+            where:  {sku: {equals: sku, mode: 'insensitive'}, ...(ownProductId && {id: {not: ownProductId}})},
+            select: {id: true},
+        });
+        if (productWithSku) throw new BusinessException(ErrorCode.PROD_004, {sku});
     }
 
     private async assertCategoryExists(categoryId: string): Promise<void>

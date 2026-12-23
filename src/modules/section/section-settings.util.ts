@@ -1,4 +1,5 @@
 import {stripHtml, trimText} from '../../common/security/sanitize.util.js';
+import {isSafeImageUrl} from '../../common/utils/image-url.util.js';
 
 // Ajustes libres de una sección (JSON): solo se guardan textos, números, booleanos, listas de textos
 // (medidas de llanta) y enlaces {label, href}. Todo lo demás se descarta en silencio.
@@ -11,9 +12,6 @@ const cleanText = (rawValue: string): string => String(stripHtml(trimText(rawVal
 
 // Un enlace lleva a una ruta de la tienda ("/catalogo") o al chat de ventas ("whatsapp"); nunca a otro sitio
 export const isSafeHref = (href: string): boolean => href === 'whatsapp' || /^\/(?!\/)[^\s]*$/.test(href);
-
-// Imágenes del bucket o de la tienda: rutas propias o https
-export const isSafeImageUrl = (url: string): boolean => /^https:\/\/[^\s]+$/.test(url) || /^\/(?!\/)[^\s]*$/.test(url);
 
 type SafeSettingValue = string | number | boolean | string[] | {label: string; href: string};
 

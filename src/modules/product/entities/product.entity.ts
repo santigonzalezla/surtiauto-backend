@@ -106,6 +106,7 @@ export class ProductDetailEntity extends ProductCardEntity
     sortOrder:        number;
     categoryId:       string;
     updatedAt:        Date;
+    deletedAt:        Date | null;   // en la papelera: el panel ofrece restaurar en vez de editar
     images:           ProductImageEntity[];
     attributes:       ProductAttributeEntity[];
     fitments:         FitmentEntity[];

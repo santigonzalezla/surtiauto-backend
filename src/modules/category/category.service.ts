@@ -8,6 +8,7 @@ import {ErrorCode} from '../../common/exceptions/error-codes.js';
 import {isPrismaKnownError} from '../../common/utils/prisma-error.util.js';
 import {CreateCategoryDto} from './dto/create-category.dto.js';
 import {UpdateCategoryDto} from './dto/update-category.dto.js';
+import {ReorderCategoriesDto} from './dto/reorder-categories.dto.js';
 import type {CategoryEntity, CategoryWithCountEntity} from './entities/category.entity.js';
 
 @Injectable()
@@ -125,6 +126,33 @@ export class CategoryService
         {
             if (error instanceof HttpException) throw error;
             this.logger.error(`update → failed id=${categoryId}`, error as Error);
+            throw new BusinessException(ErrorCode.SRV_000);
+        }
+    }
+
+    // Arrastrar en el panel manda el orden completo: se valida que estén todas y se guarda en una transacción
+    async reorder(dto: ReorderCategoriesDto, actorUserId: string): Promise<CategoryWithCountEntity[]>
+    {
+        try
+        {
+            const liveCategories = await this.prisma.category.findMany({where: {deletedAt: null}, select: {id: true}});
+            const liveIds        = new Set(liveCategories.map(category => category.id));
+            const sentIds        = new Set(dto.categoryIds);
+            const isComplete     = sentIds.size === dto.categoryIds.length && sentIds.size === liveIds.size && dto.categoryIds.every(categoryId => liveIds.has(categoryId));
+            if (!isComplete) throw new BusinessException(ErrorCode.CAT_003);
+
+            await this.prisma.$transaction(dto.categoryIds.map((categoryId, position) =>
+                this.prisma.category.update({where: {id: categoryId}, data: {sortOrder: position}})));
+
+            await this.auditLogService.record(actorUserId, 'category.reorder', 'Category', dto.categoryIds[0]);
+            this.revalidationService.revalidate(['categories']);
+            this.logger.log(`reorder → success count=${dto.categoryIds.length}`);
+            return this.findAll();
+        }
+        catch (error)
+        {
+            if (error instanceof HttpException) throw error;
+            this.logger.error('reorder → failed', error as Error);
             throw new BusinessException(ErrorCode.SRV_000);
         }
     }

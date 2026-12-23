@@ -15,7 +15,11 @@ interface EnvironmentVariables
     // Cookie del refresh token. En producción con dominios distintos (vercel.app / railway.app) usar 'none'.
     COOKIE_SAMESITE:              'lax' | 'strict' | 'none';
     COOKIE_DOMAIN:                string;
-    // Correo (Resend). Vacío en desarrollo: los correos se registran en el log.
+    // Correo. MAIL_DRIVER=log (por defecto) no envía: registra el correo en el log y el panel muestra el enlace.
+    // MAIL_DRIVER=resend envía con Resend y exige RESEND_API_KEY y RESEND_FROM.
+    MAIL_DRIVER:                  'log' | 'resend';
+    // Opcional: todos los correos van a esta dirección (pruebas; Resend sin dominio solo entrega al dueño de la cuenta)
+    MAIL_REDIRECT_TO:             string;
     RESEND_API_KEY:               string;
     RESEND_FROM:                  string;
     // Cloudflare R2. Vacío en desarrollo: la subida de imágenes responde 503.
@@ -55,6 +59,8 @@ const environmentSchema = Joi.object({
     REVALIDATE_SECRET:            Joi.string().min(16).required(),
     COOKIE_SAMESITE:              Joi.string().valid('lax', 'strict', 'none').default('lax'),
     COOKIE_DOMAIN:                Joi.string().allow('').default(''),
+    MAIL_DRIVER:                  Joi.string().valid('log', 'resend').default('log'),
+    MAIL_REDIRECT_TO:             Joi.string().email().allow('').default(''),
     RESEND_API_KEY:               Joi.string().allow('').default(''),
     RESEND_FROM:                  Joi.string().allow('').default(''),
     R2_ACCOUNT_ID:                Joi.string().allow('').default(''),
@@ -79,6 +85,11 @@ const environmentSchema = Joi.object({
         // oxlint-disable-next-line unicorn/no-thenable -- es la opción `then` de Joi.when, no una promesa
         then: Joi.object({DOCS_USER: Joi.string().min(3).required(), DOCS_PASSWORD: Joi.string().min(16).required()}),
     })
+    // Con Resend encendido, sin clave o remitente no arranca (mejor que fallar al invitar)
+    .when(Joi.object({MAIL_DRIVER: Joi.valid('resend')}).unknown(), {
+        // oxlint-disable-next-line unicorn/no-thenable -- es la opción `then` de Joi.when, no una promesa
+        then: Joi.object({RESEND_API_KEY: Joi.string().min(10).required(), RESEND_FROM: Joi.string().min(5).required()}),
+    })
     .unknown();
 
 const {error, value} = environmentSchema.validate({...process.env});
@@ -100,6 +111,8 @@ export const environmentVariables = {
     cookieSameSite:            validatedEnvironment.COOKIE_SAMESITE,
     cookieDomain:              validatedEnvironment.COOKIE_DOMAIN,
     isProduction:              validatedEnvironment.NODE_ENV === 'production',
+    mailDriver:                validatedEnvironment.MAIL_DRIVER,
+    mailRedirectTo:            validatedEnvironment.MAIL_REDIRECT_TO,
     resendApiKey:              validatedEnvironment.RESEND_API_KEY,
     resendFrom:                validatedEnvironment.RESEND_FROM,
     r2AccountId:               validatedEnvironment.R2_ACCOUNT_ID,

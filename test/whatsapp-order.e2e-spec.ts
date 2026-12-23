@@ -96,7 +96,7 @@ describe('pedido por WhatsApp', () =>
 
             const whatsappUrl = new URL(response.body.whatsappUrl);
             expect(whatsappUrl.origin + whatsappUrl.pathname).toBe('https://wa.me/573001112233');
-            expect(whatsappUrl.searchParams.get('text')).toContain(`#${response.body.orderNumber}`);
+            expect(whatsappUrl.searchParams.get('text')).toContain(`#SA-${response.body.orderNumber}`);
             expect(whatsappUrl.searchParams.get('text')).not.toContain('<script>');
 
             const savedOrder = await testApp.prisma.whatsAppOrder.findFirstOrThrow({where: {numId: response.body.orderNumber}});
