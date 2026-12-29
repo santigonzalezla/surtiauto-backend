@@ -27,20 +27,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
+      # Historial completo: hace falta para saber si el commit en vivo ya incluye este
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       # Railway despliega cuando la CI pasa ("Wait for CI"): la espera cubre la CI más el build
-      - name: Esperar a que Railway despliegue este commit
+      # Vale el commit exacto o uno posterior que lo contenga (p. ej. un merge de Dependabot justo después)
+      - name: Esperar a que Railway publique este commit
         if: github.event_name == 'push'
         run: |
           for attempt in $(seq 1 90); do
             liveRelease=$(curl -fs "$SMOKE_API_BASE_URL/health/live" | sed -n 's/.*"release":"\([^"]*\)".*/\1/p')
-            if [ "$liveRelease" = "$GITHUB_SHA" ]; then echo "En vivo: $liveRelease"; exit 0; fi
+            git fetch --quiet origin main
+            if [ -n "$liveRelease" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$liveRelease" 2>/dev/null; then
+              echo "En vivo: $liveRelease (incluye $GITHUB_SHA)"; exit 0
+            fi
             echo "Intento $attempt: en vivo ${liveRelease:-ninguno}, esperando $GITHUB_SHA"
             sleep 20
           done
-          echo "::error::Railway no desplegó $GITHUB_SHA en 30 minutos: revisa el deploy y su pre-deploy (migraciones)"
+          echo "::error::Railway no publicó $GITHUB_SHA en 30 minutos: revisa el deploy y su pre-deploy (migraciones)"
           exit 1
 
-      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
