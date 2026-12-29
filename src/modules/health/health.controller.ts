@@ -2,6 +2,7 @@ import {Controller, Get} from '@nestjs/common';
 import {ApiOperation, ApiTags} from '@nestjs/swagger';
 import {SkipThrottle} from '@nestjs/throttler';
 import {HealthCheck, HealthCheckService, MemoryHealthIndicator} from '@nestjs/terminus';
+import {environmentVariables} from '../../config/index.js';
 import {Public} from '../auth/decorators/public.decorator.js';
 import {PrismaHealthIndicator} from './prisma.health.js';
 
@@ -23,10 +24,11 @@ export class HealthController
 
     @Get('live')
     @HealthCheck()
-    @ApiOperation({summary: 'El proceso está vivo'})
-    live()
+    @ApiOperation({summary: 'El proceso está vivo. release dice qué commit está desplegado'})
+    async live()
     {
-        return this.healthCheckService.check([() => this.memoryHealthIndicator.checkHeap('memory', MAX_HEAP_BYTES)]);
+        const healthResult = await this.healthCheckService.check([() => this.memoryHealthIndicator.checkHeap('memory', MAX_HEAP_BYTES)]);
+        return {...healthResult, release: environmentVariables.releaseSha};
     }
 
     @Get('ready')

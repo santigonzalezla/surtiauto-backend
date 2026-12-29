@@ -39,6 +39,8 @@ interface EnvironmentVariables
     // Observabilidad. SENTRY_DSN vacío en desarrollo: Sentry queda apagado.
     SENTRY_DSN:                   string;
     LOG_LEVEL:                    'debug' | 'info' | 'warn' | 'error' | 'silent';
+    // Commit desplegado: Railway lo inyecta en cada deploy. La CI espera a verlo en /api/health/live para lanzar el smoke test.
+    RAILWAY_GIT_COMMIT_SHA:       string;
     // Días que los registros (auditoría, búsquedas, errores, consentimientos) quedan en Postgres antes de irse a R2
     LOG_RETENTION_DAYS:           number;
     // Pedido por WhatsApp y GA4 Measurement Protocol (purchase al confirmar la venta)
@@ -75,6 +77,7 @@ const environmentSchema = Joi.object({
     DOCS_PASSWORD:                Joi.string().allow('').default(''),
     SENTRY_DSN:                   Joi.string().allow('').default(''),
     LOG_LEVEL:                    Joi.string().valid('debug', 'info', 'warn', 'error', 'silent').default('info'),
+    RAILWAY_GIT_COMMIT_SHA:       Joi.string().allow('').default('local'),
     LOG_RETENTION_DAYS:           Joi.number().integer().min(1).default(14),
     WHATSAPP_NUMBER:              Joi.string().pattern(/^\d{10,15}$/).required(),
     GA4_MEASUREMENT_ID:           Joi.string().allow('').default(''),
@@ -127,6 +130,7 @@ export const environmentVariables = {
     docsPassword:              validatedEnvironment.DOCS_PASSWORD,
     sentryDsn:                 validatedEnvironment.SENTRY_DSN,
     logLevel:                  validatedEnvironment.LOG_LEVEL,
+    releaseSha:                validatedEnvironment.RAILWAY_GIT_COMMIT_SHA || 'local',
     logRetentionDays:          validatedEnvironment.LOG_RETENTION_DAYS,
     whatsappNumber:            validatedEnvironment.WHATSAPP_NUMBER,
     ga4MeasurementId:          validatedEnvironment.GA4_MEASUREMENT_ID,

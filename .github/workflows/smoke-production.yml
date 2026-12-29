@@ -1,0 +1,50 @@
+# Smoke test contra la API en producción: después de cada push a main espera a que Railway despliegue
+# ese commit (/api/health/live dice qué release está en vivo) y prueba salud, catálogo y seguridad.
+# Solo lee: no escribe en la base real. También corre cada mañana.
+name: smoke-production
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 11 * * *'                  # 6:00 en Bogotá
+  workflow_dispatch:
+
+concurrency:
+  group: smoke-production
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  SMOKE_API_BASE_URL: ${{ vars.SMOKE_API_BASE_URL || 'https://surtiauto-backend-production.up.railway.app/api' }}
+  SMOKE_FRONT_ORIGIN: ${{ vars.SMOKE_FRONT_ORIGIN || 'https://surtiauto-frontend.vercel.app' }}
+
+jobs:
+  smoke:
+    name: api en producción
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      # Railway despliega cuando la CI pasa ("Wait for CI"): la espera cubre la CI más el build
+      - name: Esperar a que Railway despliegue este commit
+        if: github.event_name == 'push'
+        run: |
+          for attempt in $(seq 1 90); do
+            liveRelease=$(curl -fs "$SMOKE_API_BASE_URL/health/live" | sed -n 's/.*"release":"\([^"]*\)".*/\1/p')
+            if [ "$liveRelease" = "$GITHUB_SHA" ]; then echo "En vivo: $liveRelease"; exit 0; fi
+            echo "Intento $attempt: en vivo ${liveRelease:-ninguno}, esperando $GITHUB_SHA"
+            sleep 20
+          done
+          echo "::error::Railway no desplegó $GITHUB_SHA en 30 minutos: revisa el deploy y su pre-deploy (migraciones)"
+          exit 1
+
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:smoke
