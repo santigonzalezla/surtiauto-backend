@@ -5,7 +5,7 @@ import {BusinessException} from '../../common/exceptions/business.exception.js';
 import {ErrorCode} from '../../common/exceptions/error-codes.js';
 
 // Almacenamiento en Cloudflare R2 (API compatible con S3), igual que LegalDocs.
-// Dos buckets: el público de imágenes y uno privado para el archivo de registros.
+// Un solo bucket público: imágenes y el archivo de registros, que sube cifrado (LOG_ARCHIVE_KEY).
 // En desarrollo puede no estar configurado: la app arranca y la subida responde FILE_003.
 @Injectable()
 export class StorageService
@@ -27,7 +27,7 @@ export class StorageService
             : null;
 
         if (!this.isConfigured())    this.logger.warn('R2 no configurado: la subida de imágenes está deshabilitada');
-        if (!this.isArchiveEnabled()) this.logger.warn('R2_LOGS_BUCKET no configurado: los registros no se archivan');
+        if (!this.isArchiveEnabled()) this.logger.warn('LOG_ARCHIVE_KEY o R2 sin configurar: los registros no se archivan');
     }
 
     isConfigured(): boolean
@@ -37,10 +37,10 @@ export class StorageService
 
     isArchiveEnabled(): boolean
     {
-        return Boolean(this.client && environmentVariables.r2LogsBucket);
+        return Boolean(this.client && environmentVariables.r2Bucket && environmentVariables.logArchiveKey);
     }
 
-    // ─── IMÁGENES (bucket público) ────────────────────────────────────────────────
+    // ─── IMÁGENES ────────────────────────────────────────────────────────────────
 
     // Sube un archivo y devuelve su URL pública
     async upload(key: string, body: Buffer, contentType: string): Promise<string>
@@ -67,18 +67,19 @@ export class StorageService
         this.logger.log(`delete → success key=${key}`);
     }
 
-    // ─── ARCHIVO DE REGISTROS (bucket privado) ───────────────────────────────────
+    // ─── ARCHIVO DE REGISTROS (cifrado, en el mismo bucket) ──────────────────────
 
-    async uploadArchive(key: string, gzippedBody: Buffer): Promise<void>
+    // El bucket es público: el cuerpo ya llega cifrado y la key lleva un sufijo aleatorio
+    async uploadArchive(key: string, encryptedBody: Buffer): Promise<void>
     {
         if (!this.client || !this.isArchiveEnabled()) throw new Error('El archivo de registros no está configurado');
 
         await this.client.send(new PutObjectCommand({
-            Bucket:          environmentVariables.r2LogsBucket,
-            Key:             key,
-            Body:            gzippedBody,
-            ContentType:     'application/x-ndjson',
-            ContentEncoding: 'gzip',
+            Bucket:       environmentVariables.r2Bucket,
+            Key:          key,
+            Body:         encryptedBody,
+            ContentType:  'application/octet-stream',
+            CacheControl: 'private, no-store',
         }));
     }
 
@@ -89,7 +90,7 @@ export class StorageService
 
         try
         {
-            const objectHead = await this.client.send(new HeadObjectCommand({Bucket: environmentVariables.r2LogsBucket, Key: key}));
+            const objectHead = await this.client.send(new HeadObjectCommand({Bucket: environmentVariables.r2Bucket, Key: key}));
             return objectHead.ContentLength ?? null;
         }
         catch

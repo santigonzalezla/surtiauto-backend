@@ -4,6 +4,7 @@ import {gzipSync} from 'node:zlib';
 import {PrismaService} from '../prisma/prisma.service.js';
 import {StorageService} from '../../utils/storage/storage.service.js';
 import {environmentVariables} from '../../config/index.js';
+import {encryptArchive} from './archive-crypto.util.js';
 import {buildArchiveKey, toJsonLines} from './archive-key.util.js';
 
 const BATCH_SIZE  = 5_000;
@@ -20,7 +21,7 @@ interface ArchivableTable
 }
 
 // Mantiene Postgres liviano: los registros con más de LOG_RETENTION_DAYS días se mueven a R2
-// (bucket privado) y solo se borran después de confirmar que la subida quedó completa.
+// (cifrados con LOG_ARCHIVE_KEY) y solo se borran después de confirmar que la subida quedó completa.
 @Injectable()
 export class LogArchiveService
 {
@@ -90,14 +91,14 @@ export class LogArchiveService
             const rows = await archivableTable.findBatch(cutoffDate);
             if (rows.length === 0) break;
 
-            const archiveKey  = buildArchiveKey(archivableTable.folder, runDate, batchNumber);
-            const gzippedBody = gzipSync(toJsonLines(rows));
+            const archiveKey    = buildArchiveKey(archivableTable.folder, runDate, batchNumber);
+            const encryptedBody = encryptArchive(gzipSync(toJsonLines(rows)), environmentVariables.logArchiveKey);
 
-            await this.storageService.uploadArchive(archiveKey, gzippedBody);
+            await this.storageService.uploadArchive(archiveKey, encryptedBody);
 
             const storedSize = await this.storageService.archiveSize(archiveKey);
-            if (storedSize !== gzippedBody.length)
-                throw new Error(`verificación fallida key=${archiveKey} esperado=${gzippedBody.length} guardado=${storedSize}`);
+            if (storedSize !== encryptedBody.length)
+                throw new Error(`verificación fallida key=${archiveKey} esperado=${encryptedBody.length} guardado=${storedSize}`);
 
             await archivableTable.deleteByIds(rows.map(row => row.id));
             archivedCount += rows.length;

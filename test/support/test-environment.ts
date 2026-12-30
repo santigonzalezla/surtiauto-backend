@@ -24,7 +24,7 @@ export const TEST_ENVIRONMENT: Record<string, string> = {
     R2_ACCESS_KEY_ID:             '',
     R2_SECRET_ACCESS_KEY:         '',
     R2_PUBLIC_URL:                '',
-    R2_LOGS_BUCKET:               '',
+    LOG_ARCHIVE_KEY:              '',
     CORS_EXTRA_ORIGINS:           '',
     DOCS_ENABLED:                 'true',
     DOCS_USER:                    '',

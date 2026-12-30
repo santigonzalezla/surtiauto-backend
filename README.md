@@ -15,7 +15,7 @@ El frontend (Next.js en Vercel) vive en otro repositorio y consume esta API.
 |---|---|
 | Runtime | Node 24, NestJS 12 (ESM), TypeScript 6 |
 | Datos | PostgreSQL 17, Prisma 7 con `adapter-pg`, `pg_trgm` + `unaccent` para la búsqueda |
-| Archivos | Cloudflare R2: imágenes (bucket público) y archivo de registros (bucket privado) |
+| Archivos | Cloudflare R2: un bucket público con las imágenes y el archivo de registros cifrado (`LOG_ARCHIVE_KEY`) |
 | Seguridad | helmet, CORS con allowlist, throttler, sanitize-html, argon2, JWT con refresh en cookie httpOnly |
 | Observabilidad | nestjs-pino, Sentry, Terminus (health checks), Swagger + Scalar |
 | Calidad | oxlint (type-aware), vitest + supertest, GitHub Actions, Dependabot |

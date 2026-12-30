@@ -29,7 +29,7 @@ interface EnvironmentVariables
     R2_SECRET_ACCESS_KEY:         string;
     R2_PUBLIC_URL:                string;
     // Bucket PRIVADO para el archivo de registros (nunca el bucket público de imágenes)
-    R2_LOGS_BUCKET:               string;
+    LOG_ARCHIVE_KEY:              string;
     // Orígenes extra permitidos por CORS, separados por coma (previews de Vercel en staging)
     CORS_EXTRA_ORIGINS:           string;
     // Documentación de la API: en producción va detrás de usuario y clave
@@ -70,7 +70,8 @@ const environmentSchema = Joi.object({
     R2_ACCESS_KEY_ID:             Joi.string().allow('').default(''),
     R2_SECRET_ACCESS_KEY:         Joi.string().allow('').default(''),
     R2_PUBLIC_URL:                Joi.string().allow('').default(''),
-    R2_LOGS_BUCKET:               Joi.string().allow('').default(''),
+    // 32 bytes en hex (openssl rand -hex 32): cifra el archivo de registros antes de subirlo al bucket público
+    LOG_ARCHIVE_KEY:              Joi.string().pattern(/^[0-9a-f]{64}$/i).allow('').default(''),
     CORS_EXTRA_ORIGINS:           Joi.string().allow('').default(''),
     DOCS_ENABLED:                 Joi.boolean().default(true),
     DOCS_USER:                    Joi.string().allow('').default(''),
@@ -126,7 +127,7 @@ export const environmentVariables = {
     r2AccessKeyId:             validatedEnvironment.R2_ACCESS_KEY_ID,
     r2SecretAccessKey:         validatedEnvironment.R2_SECRET_ACCESS_KEY,
     r2PublicUrl:               validatedEnvironment.R2_PUBLIC_URL,
-    r2LogsBucket:              validatedEnvironment.R2_LOGS_BUCKET,
+    logArchiveKey:             validatedEnvironment.LOG_ARCHIVE_KEY,
     corsExtraOrigins:          validatedEnvironment.CORS_EXTRA_ORIGINS.split(',').map(origin => withoutTrailingSlash(origin.trim())).filter(Boolean),
     docsEnabled:               validatedEnvironment.DOCS_ENABLED,
     docsUser:                  validatedEnvironment.DOCS_USER,

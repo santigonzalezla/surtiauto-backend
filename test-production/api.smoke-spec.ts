@@ -2,7 +2,7 @@
 // Corre contra la API desplegada después de cada deploy (workflow smoke-production). Solo lee:
 // nunca crea pedidos, consentimientos ni sesiones en la base real.
 
-const API_BASE_URL   = process.env.SMOKE_API_BASE_URL || 'https://surtiauto-backend-production.up.railway.app/api';
+const API_BASE_URL   = process.env.SMOKE_API_BASE_URL || 'https://api.surtiauto.com.co/api';
 const FRONT_ORIGIN   = process.env.SMOKE_FRONT_ORIGIN || 'https://surtiauto.com.co';
 const FOREIGN_ORIGIN = 'https://evil.example';
 
