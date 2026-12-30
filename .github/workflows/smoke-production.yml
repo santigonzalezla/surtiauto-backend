@@ -1,11 +1,11 @@
-# Smoke test contra la API en producción: después de cada push a main espera a que Railway despliegue
-# ese commit (/api/health/live dice qué release está en vivo) y prueba salud, catálogo y seguridad.
-# Solo lee: no escribe en la base real. También corre cada mañana.
+# Smoke test contra la API en producción: prueba salud, catálogo y seguridad. Solo lee: no escribe en la base real.
+# Corre cuando Railway termina un deploy con éxito (Railway publica un "deployment" en GitHub), cada mañana y a mano.
+# No corre en el push: "Wait for CI" de Railway espera a todos los workflows del commit, y uno que esperara
+# el deploy lo bloquearía (ninguno de los dos terminaría).
 name: smoke-production
 
 on:
-  push:
-    branches: [main]
+  deployment_status:
   schedule:
     - cron: '0 11 * * *'                  # 6:00 en Bogotá
   workflow_dispatch:
@@ -24,31 +24,14 @@ env:
 jobs:
   smoke:
     name: api en producción
+    # Del evento de deploy solo interesa el final exitoso del entorno de producción
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment_status.state == 'success' && endsWith(github.event.deployment.environment, 'production'))
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 10
     steps:
-      # Historial completo: hace falta para saber si el commit en vivo ya incluye este
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      # Railway despliega cuando la CI pasa ("Wait for CI"): la espera cubre la CI más el build
-      # Vale el commit exacto o uno posterior que lo contenga (p. ej. un merge de Dependabot justo después)
-      - name: Esperar a que Railway publique este commit
-        if: github.event_name == 'push'
-        run: |
-          for attempt in $(seq 1 90); do
-            liveRelease=$(curl -fs "$SMOKE_API_BASE_URL/health/live" | sed -n 's/.*"release":"\([^"]*\)".*/\1/p')
-            git fetch --quiet origin main
-            if [ -n "$liveRelease" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$liveRelease" 2>/dev/null; then
-              echo "En vivo: $liveRelease (incluye $GITHUB_SHA)"; exit 0
-            fi
-            echo "Intento $attempt: en vivo ${liveRelease:-ninguno}, esperando $GITHUB_SHA"
-            sleep 20
-          done
-          echo "::error::Railway no publicó $GITHUB_SHA en 30 minutos: revisa el deploy y su pre-deploy (migraciones)"
-          exit 1
-
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
