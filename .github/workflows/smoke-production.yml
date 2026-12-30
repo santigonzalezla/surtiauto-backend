@@ -19,7 +19,7 @@ permissions:
 
 env:
   SMOKE_API_BASE_URL: ${{ vars.SMOKE_API_BASE_URL || 'https://surtiauto-backend-production.up.railway.app/api' }}
-  SMOKE_FRONT_ORIGIN: ${{ vars.SMOKE_FRONT_ORIGIN || 'https://surtiauto-frontend.vercel.app' }}
+  SMOKE_FRONT_ORIGIN: ${{ vars.SMOKE_FRONT_ORIGIN || 'https://surtiauto.com.co' }}
 
 jobs:
   smoke:

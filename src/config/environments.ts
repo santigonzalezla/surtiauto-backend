@@ -101,6 +101,9 @@ if (error) throw new Error(`Invalid environment variables: ${error.message}`);
 
 const validatedEnvironment = value as EnvironmentVariables;
 
+// Una URL pegada con '/' al final arma rutas con doble barra y orígenes que nunca coinciden con el header Origin
+const withoutTrailingSlash = (url: string): string => url.replace(/\/+$/, '');
+
 export const environmentVariables = {
     port:                      validatedEnvironment.PORT,
     nodeEnv:                   validatedEnvironment.NODE_ENV,
@@ -109,7 +112,7 @@ export const environmentVariables = {
     jwtRefreshSecret:          validatedEnvironment.JWT_REFRESH_SECRET,
     jwtAccessTokenExpiration:  validatedEnvironment.JWT_ACCESS_TOKEN_EXPIRATION,
     jwtRefreshTokenExpiration: validatedEnvironment.JWT_REFRESH_TOKEN_EXPIRATION,
-    frontendUrl:               validatedEnvironment.FRONTEND_URL,
+    frontendUrl:               withoutTrailingSlash(validatedEnvironment.FRONTEND_URL),
     revalidateSecret:          validatedEnvironment.REVALIDATE_SECRET,
     cookieSameSite:            validatedEnvironment.COOKIE_SAMESITE,
     cookieDomain:              validatedEnvironment.COOKIE_DOMAIN,
@@ -124,7 +127,7 @@ export const environmentVariables = {
     r2SecretAccessKey:         validatedEnvironment.R2_SECRET_ACCESS_KEY,
     r2PublicUrl:               validatedEnvironment.R2_PUBLIC_URL,
     r2LogsBucket:              validatedEnvironment.R2_LOGS_BUCKET,
-    corsExtraOrigins:          validatedEnvironment.CORS_EXTRA_ORIGINS.split(',').map(origin => origin.trim()).filter(Boolean),
+    corsExtraOrigins:          validatedEnvironment.CORS_EXTRA_ORIGINS.split(',').map(origin => withoutTrailingSlash(origin.trim())).filter(Boolean),
     docsEnabled:               validatedEnvironment.DOCS_ENABLED,
     docsUser:                  validatedEnvironment.DOCS_USER,
     docsPassword:              validatedEnvironment.DOCS_PASSWORD,
