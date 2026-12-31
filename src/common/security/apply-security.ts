@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import hpp from 'hpp';
 import cookieParser from 'cookie-parser';
+import {environmentVariables} from '../../config/index.js';
 import {isAllowedOrigin} from './allowed-origins.js';
 
 const BODY_SIZE_LIMIT = '100kb';   // las imágenes viajan por multipart con su propio límite
@@ -10,8 +11,9 @@ const BODY_SIZE_LIMIT = '100kb';   // las imágenes viajan por multipart con su 
 // Primera capa de defensa de la API. La llama main.ts antes de registrar las rutas.
 export function applySecurity(app: NestExpressApplication): void
 {
-    // La IP real llega en X-Forwarded-For (Cloudflare → Railway): la necesitan el throttler y los registros
-    app.set('trust proxy', 1);
+    // Railway reescribe X-Forwarded-For como "cliente, IP de su edge" y llega por un balanceador interno.
+    // Con 1 salto la app tomaba la IP del edge: el throttler juntaba a todos y el consentimiento guardaba otra IP.
+    app.set('trust proxy', environmentVariables.trustProxyHops);
     app.disable('x-powered-by');
 
     app.use(helmet({

@@ -43,6 +43,7 @@ interface EnvironmentVariables
     RAILWAY_GIT_COMMIT_SHA:       string;
     // Días que los registros (auditoría, búsquedas, errores, consentimientos) quedan en Postgres antes de irse a R2
     LOG_RETENTION_DAYS:           number;
+    TRUST_PROXY_HOPS:             number;
     // Pedido por WhatsApp y GA4 Measurement Protocol (purchase al confirmar la venta)
     WHATSAPP_NUMBER:              string;
     GA4_MEASUREMENT_ID:           string;
@@ -80,6 +81,8 @@ const environmentSchema = Joi.object({
     LOG_LEVEL:                    Joi.string().valid('debug', 'info', 'warn', 'error', 'silent').default('info'),
     RAILWAY_GIT_COMMIT_SHA:       Joi.string().allow('').default('local'),
     LOG_RETENTION_DAYS:           Joi.number().integer().min(1).default(14),
+    // Proxies delante de la app: Railway son 2 (su edge público + el balanceador interno)
+    TRUST_PROXY_HOPS:             Joi.number().integer().min(0).max(5).default(2),
     WHATSAPP_NUMBER:              Joi.string().pattern(/^\d{10,15}$/).required(),
     GA4_MEASUREMENT_ID:           Joi.string().allow('').default(''),
     GA4_API_SECRET:               Joi.string().allow('').default(''),
@@ -136,6 +139,7 @@ export const environmentVariables = {
     logLevel:                  validatedEnvironment.LOG_LEVEL,
     releaseSha:                validatedEnvironment.RAILWAY_GIT_COMMIT_SHA || 'local',
     logRetentionDays:          validatedEnvironment.LOG_RETENTION_DAYS,
+    trustProxyHops:            validatedEnvironment.TRUST_PROXY_HOPS,
     whatsappNumber:            validatedEnvironment.WHATSAPP_NUMBER,
     ga4MeasurementId:          validatedEnvironment.GA4_MEASUREMENT_ID,
     ga4ApiSecret:              validatedEnvironment.GA4_API_SECRET,

@@ -195,6 +195,16 @@ describe('contenido del sitio', () =>
             expect(record.categories).toEqual(['necessary', 'analytics']);
         });
 
+        it('toma la IP del cliente y no la del edge de Railway ("cliente, edge")', async () =>
+        {
+            const anonymousId = crypto.randomUUID();
+            const response    = await testApp.api().post('/api/consent').set('X-Forwarded-For', '181.52.40.12, 152.233.47.65').send({anonymousId, categories: ['necessary'], revision: 1});
+
+            expect(response.status).toBe(201);
+            const record = await testApp.prisma.consentRecord.findFirstOrThrow({where: {anonymousId}});
+            expect(record.ipPrefix).toBe('181.52.40.0');
+        });
+
         it('rechaza categorías desconocidas', async () =>
         {
             const response = await testApp.api().post('/api/consent').set('X-Forwarded-For', nextClientIp()).send({anonymousId: crypto.randomUUID(), categories: ['vender-datos'], revision: 1});
