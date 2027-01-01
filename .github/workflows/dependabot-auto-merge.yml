@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Leer el tipo de actualización
         id: metadata
-        uses: dependabot/fetch-metadata@v2
+        uses: dependabot/fetch-metadata@v3
 
       - name: Activar el merge automático (squash)
         if: steps.metadata.outputs.update-type != 'version-update:semver-major'
